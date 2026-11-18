@@ -422,7 +422,7 @@ html .mb .bar i,html .mb .bar span{background:var(--mg)!important}
 <div id="modal" onclick="if(event.target===this)closeModal()"><div class="box" id="mbox"></div></div>
 <nav id="nav"></nav>
 <script>
-const BUILD='20261114123156';
+const BUILD='20261118203822';
 
 // Die Seite selbst scrollt nicht mehr (Leiste bleibt dadurch fest unten), nur der Hauptbereich
 window.scrollTo=function(x,y){const m=document.getElementById('app');if(!m)return;if(x&&typeof x==='object'){y=x.top||0}m.scrollTop=y||0};
@@ -908,8 +908,16 @@ function timelineItems(){
       btn:open.length?`<button class="s" onclick="takeGroup([${ids.join(',')}])">Alle genommen</button>`:'',
       extra:`<details style="margin-top:6px"><summary>Einzeln ansehen</summary>${list.map(m=>{const l=log.find(x=>x.med_id===m.id);return `<div class="row sp" style="margin-top:6px"><span>${esc(m.name)} <span class="mut">${esc(m.dose||'')}</span></span>${l?`<button class="g s" onclick="undoMed(${l.id})">✓</button>`:`<button class="s" onclick="takeMed(${m.id})">Genommen</button>`}</div>`}).join('')}</details>`});
   });
+  // 16-Tage-Plan: Cardio, Schritte und Block aus dem Wochenplan
+  const sx=wkDay(T),blk=sx&&sx.day.block;
+  if(sx&&Array.isArray(sx.day.tasks))sx.day.tasks.forEach(tk=>{
+    const key=T+':'+tk.k,dm0=S.dm.find(x=>x.day===T)||{},isSteps=tk.k==='steps',got=isSteps?Math.round(+dm0.steps||0):0;
+    const done=isSteps?got>=(tk.target||10000):!!(((sx.w.state||{}).tasks||{})[key]);
+    items.push({t:tk.t||'20:00',done,title:(isSteps?'🚶 ':'🚴 ')+tk.title,sub:esc(tk.sub||'')+(isSteps?(got?' · bisher '+got.toLocaleString('de-DE'):' · noch nichts eingetragen'):''),
+      btn:isSteps?'':(done?`<button class="g s" onclick="wkToggle(${sx.w.id},'tasks','${key}')">✓ erledigt</button>`:`<button class="s" onclick="wkToggle(${sx.w.id},'tasks','${key}')">Erledigt</button>`)});
+  });
   // Training
-  if(pd!=null&&day&&!day.is_rest){
+  if(pd!=null&&day&&!day.is_rest&&!(blk&&blk.no_training)){
     const se=S.sessions.find(x=>x.day===T),n=se?(se.sets||[]).length:0;
     items.push({t:'18:00',done:!!se&&!!se.finished_at,title:'🏋 Training · Tag '+day.day_no,sub:esc(day.name)+(n?' · '+n+' Sätze':''),btn:`<button class="s" onclick="tab='training';render();scrollTo(0,0)">Öffnen</button>`});
   }
@@ -1051,6 +1059,7 @@ function vHeute(){
     <div><b>${Math.round(E.p)} g</b><small>von ${T.p} g Protein</small>${bar(E.p,T.p)}</div>
     <div><b>${Math.round(E.f)} g</b><small>von ${T.f} g Fett</small>${bar(E.f,T.f)}</div></div>`;
   const tl=timelineHtml(),T0=TLP,bw=S.bw.find(b=>b.day===today());
+  const blkT=(wkDay(today())||{day:{}}).day.block||null;
   const trItem=(pd!=null&&day&&!day.is_rest)?(()=>{const se=S.sessions.find(x=>x.day===today()),n=se?(se.sets||[]).length:0,fin=se&&se.finished_at;
     return `<div class="card"><div class="row sp"><div><b>${esc(day.name)}</b><div class="mut">${fin?'Erledigt · '+n+' Sätze':n?n+' Sätze eingetragen':'Noch nicht gestartet'}</div></div><button class="s" onclick="tab='training';render();scrollTo(0,0)">${fin?'Ansehen':n?'Weiter':'Starten'}</button></div></div>`})()
     :`<div class="card mut">${skipped?'Training fällt heute aus.':'Ruhetag. Erholung ist Training.'}</div>`;
@@ -1063,7 +1072,8 @@ function vHeute(){
   const wc=`<div onclick="weighModal()" style="text-align:right;cursor:pointer;flex:none"><div class="mut" style="font-size:11px;letter-spacing:.08em">GEWICHT</div>${bw?`<b style="font-size:20px">${fmt(bw.kg)} kg</b>`:'<b style="font-size:15px">Wiegen</b>'}</div>`;
   const list2=`<h2>Tagesablauf</h2><div class="card" style="padding:6px 14px">${T0.items.map(T0.row).join('')}</div>${T0.deferred}`;
   $('#app').innerHTML=`<div class="row sp" style="align-items:flex-start;margin-bottom:12px"><div style="min-width:0"><h1 style="margin-bottom:2px">${new Date().toLocaleDateString('de-DE',{weekday:'long'})}</h1>
-  <div class="mut">${new Date().toLocaleDateString('de-DE',{day:'numeric',month:'long'})}${day?' · Tag '+day.day_no+': '+esc(day.name):(skipped?' · Training fällt aus':'')}${jumpedToday()?' · übersprungen':''}</div></div>${wc}</div>
+  <div class="mut">${new Date().toLocaleDateString('de-DE',{day:'numeric',month:'long'})}${(blkT&&blkT.no_training)?' · Trainingspause':(day?' · Tag '+day.day_no+': '+esc(day.name):(skipped?' · Training fällt aus':''))}${jumpedToday()?' · übersprungen':''}</div></div>${wc}</div>
+  ${blkT?`<div style="margin:-4px 0 12px;padding:8px 12px;border-radius:10px;background:rgba(184,137,28,.14);font-weight:700;font-size:14px">Block ${blkT.n} · Tag ${blkT.tag} von ${blkT.of}<span class="mut" style="font-weight:600"> · noch ${Math.max(0,Math.round((new Date(blkT.until+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5))} Tage bis zum Shooting</span></div>`:''}
   ${wkBanner()}${T0.big}
   ${sec('wa','Wasser',fmt(w/1000,1)+' L',waBody)}
   ${list2}`;
