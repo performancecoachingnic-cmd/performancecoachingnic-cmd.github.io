@@ -422,7 +422,7 @@ html .mb .bar i,html .mb .bar span{background:var(--mg)!important}
 <div id="modal" onclick="if(event.target===this)closeModal()"><div class="box" id="mbox"></div></div>
 <nav id="nav"></nav>
 <script>
-const BUILD='20261118203822';
+const BUILD='20261120124734';
 
 // Die Seite selbst scrollt nicht mehr (Leiste bleibt dadurch fest unten), nur der Hauptbereich
 window.scrollTo=function(x,y){const m=document.getElementById('app');if(!m)return;if(x&&typeof x==='object'){y=x.top||0}m.scrollTop=y||0};
@@ -2346,7 +2346,7 @@ async function comparePhotos(a,b){
 const MODES={box:'Fertige Box',plate:'Teller (große Boxen)',fresh:'Frisch'};
 const mealMode=items=>items[0].mode||'plate';
 const batchOf=fid=>(S.batches||[]).find(b=>b.food_id===fid&&+b.remaining_g>0)||null;
-const COOKDEF=[{re:/kartoffel/i,f:0.72},{re:/reis/i,f:2.5},{re:/hack|rind|steak|fleisch|hähnchen|hühn|pute|lachs|schwein/i,f:0.75},{re:/spinat/i,f:0.8},{re:/nudel|pasta/i,f:2.3}];
+const COOKDEF=[{re:/kartoffel/i,f:0.98},{re:/reis/i,f:2.5},{re:/hack|rind|steak|fleisch|hähnchen|hühn|pute|lachs|schwein/i,f:0.75},{re:/spinat/i,f:0.8},{re:/nudel|pasta/i,f:2.3}];
 function cookInfo(food){
   if(!food)return{cook:false,f:1,est:false};
   const lb=(S.batches||[]).filter(b=>b.food_id===food.id&&+b.raw_g>0).sort((a,b)=>b.id-a.id)[0];
@@ -4100,7 +4100,7 @@ function wkTimer(i,min){
 function wtResume(){try{const m=JSON.parse(SS.get('wt_ends')||'{}');Object.entries(m).forEach(([i,end])=>{if(end>Date.now()&&!WT[i])wtRun(i,end)});wtSave()}catch(e){}}
 // ---- Prep pro Gericht: Gericht antippen, kochen, bestätigen ----
 let PDI=null;
-const PD_DEF={kart:.72,hae:.69,rice:2.5,nudel:2.3,schw:.72,rind:.75,hack:.86,gesch:.75,gem:.85,spin:.6,eik:.92};
+const PD_DEF={kart:.72,hae:.69,rice:2.5,nudel:2.3,schw:.72,rind:.75,hack:.86,gesch:.75,gem:.85,spin:.6,eik:.92,pute:.75};
 const PD_ST={fridge:'🧊 In den Kühlschrank',freezer:'❄ Ins Gefrierfach',big:'📦 Große Box, in den Kühlschrank'};
 const pdDishes=w=>Array.isArray(w.plan.prep_dishes)?w.plan.prep_dishes:[];
 function pdFac(w,ref){
@@ -4138,8 +4138,10 @@ const PD_DAYS=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','
 const PD_SRC={rice:'Reis-Box',nudel:'Nudel-Box',kart:'Kartoffel-Schüssel',rind:'Schüssel Geschnetzeltes'};
 function pdSrc(k,p){
   if(['kart','rice','hae','schw','nudel','hack','pasta','box','dosen','wrap'].includes(k)){
-    const M={hae:'Hähnchen-Schüssel',schw:'Schwein-Schüssel',nudel:'Nudel-Box',kart:'Kartoffel-Schüssel',rice:'Reis-Box',hack:'Hack-Schüssel',gesch:'Geschnetzeltes-Schüssel',gem:'Gemüse-Schüssel',spin:'Spinat-Schüssel',eik:'Eiklar-Rührei-Schüssel'};
+    const M={hae:'Hähnchen-Schüssel',schw:'Schwein-Schüssel',nudel:'Nudel-Box',kart:'Kartoffel-Schüssel',rice:'Reis-Box',hack:'Hack-Schüssel',gesch:'Geschnetzeltes-Schüssel',gem:'Gemüse-Schüssel',spin:'Spinat-Schüssel',eik:'Eiklar-Rührei-Schüssel',pute:'Pute-Schüssel'};
     if(p.ref&&M[p.ref]&&(k==='box'||k==='dosen'||k==='wrap'))return M[p.ref];
+    if(/dicke tomatensauce/i.test(p.n))return 'Topf Dicke Tomatensauce';
+    if(/scharfe tomatensauce/i.test(p.n))return 'Topf Scharfe Tomatensauce';
     if(/curry-tomatensauce/i.test(p.n))return 'Topf Curry-Tomatensauce';
     if(/pizza-sauce/i.test(p.n))return 'Topf Pizza-Sauce (dick)';
     if(/paprika-sauce/i.test(p.n))return 'Topf Paprika-Sauce';
