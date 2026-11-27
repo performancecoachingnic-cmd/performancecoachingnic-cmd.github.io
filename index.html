@@ -422,7 +422,7 @@ html .mb .bar i,html .mb .bar span{background:var(--mg)!important}
 <div id="modal" onclick="if(event.target===this)closeModal()"><div class="box" id="mbox"></div></div>
 <nav id="nav"></nav>
 <script>
-const BUILD='20261120124734';
+const BUILD='20261127181429';
 
 // Die Seite selbst scrollt nicht mehr (Leiste bleibt dadurch fest unten), nur der Hauptbereich
 window.scrollTo=function(x,y){const m=document.getElementById('app');if(!m)return;if(x&&typeof x==='object'){y=x.top||0}m.scrollTop=y||0};
@@ -4137,7 +4137,7 @@ const pdRaw=(w,ref)=>{const x=pdDishes(w).flatMap(d=>d.weigh||[]).find(y=>y.ref=
 const PD_DAYS=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
 const PD_SRC={rice:'Reis-Box',nudel:'Nudel-Box',kart:'Kartoffel-Schüssel',rind:'Schüssel Geschnetzeltes'};
 function pdSrc(k,p){
-  if(['kart','rice','hae','schw','nudel','hack','pasta','box','dosen','wrap'].includes(k)){
+  if(['kart','rice','hae','schw','nudel','hack','pasta','box','dosen','wrap','oats'].includes(k)){
     const M={hae:'Hähnchen-Schüssel',schw:'Schwein-Schüssel',nudel:'Nudel-Box',kart:'Kartoffel-Schüssel',rice:'Reis-Box',hack:'Hack-Schüssel',gesch:'Geschnetzeltes-Schüssel',gem:'Gemüse-Schüssel',spin:'Spinat-Schüssel',eik:'Eiklar-Rührei-Schüssel',pute:'Pute-Schüssel'};
     if(p.ref&&M[p.ref]&&(k==='box'||k==='dosen'||k==='wrap'))return M[p.ref];
     if(/dicke tomatensauce/i.test(p.n))return 'Topf Dicke Tomatensauce';
@@ -4148,6 +4148,15 @@ function pdSrc(k,p){
     if(/tomatensauce/i.test(p.n))return 'Topf Tomatensauce';
     if(/gemüsemix|asia/i.test(p.n))return 'Gefrierfach (TK)';
     if(/salatmix/i.test(p.n))return 'Beutel';
+    if(/joghurt-soße/i.test(p.n))return 'Schüssel Joghurt-Soße';
+    if(/haferflocken/i.test(p.n))return 'Haferflocken-Packung';
+    if(/dinkelflocken/i.test(p.n))return 'Dinkelflocken-Packung';
+    if(/kakao/i.test(p.n))return 'Kakao-Packung';
+    if(/proteinmilch/i.test(p.n))return 'Proteinmilch-Packung';
+    if(/himbeer/i.test(p.n))return 'Gefrierfach (TK)';
+    if(/banane/i.test(p.n))return 'Obstschale';
+    if(/cornflakes/i.test(p.n))return 'Cornflakes-Packung';
+    if(/magerquark/i.test(p.n)&&(k==='oats'||k==='dosen'))return 'Quark-Packung';
     if(/dressing|caesar/i.test(p.n))return 'Schüssel Caesar-Soße';
     if(/quark|tzatziki/i.test(p.n))return 'Schüssel Tzatziki';
     if(/mozzarella/i.test(p.n))return 'Mozzarella-Packung';
@@ -4189,7 +4198,7 @@ function pcPack(w,cards,i){
    <div class="mut" style="margin-top:8px;line-height:1.45">Dann nimmst du pro Dose genau das, was auf der Karte steht, in dieser Reihenfolge. ${tot} Dosen insgesamt.</div>
    ${pfNav(`pfGo(1,${pdCook(w).length})`,'pfGo(2,1)','Erste Dose ›')}`;
   const b=c.box,o=b.o,dn=!!pk[b.key],m=/^\w+ \d\d:\d\d[,:]?\s*(.*)$/.exec(o.what||''),when=(/^(\w+ \d\d:\d\d)/.exec(o.what||'')||[])[1]||o.box;
-  const wrapFirst=b.d.k==='wrap'&&!(cards[i-1]&&cards[i-1].box&&cards[i-1].box.d.k==='wrap');
+  const wrapFirst=(b.d.k==='wrap'||b.d.k==='oats')&&!(cards[i-1]&&cards[i-1].box&&cards[i-1].box.d.k===b.d.k);
   return `${pfHead(2,i,n,'Packen')}
    <div class="mut" style="margin-top:12px">Dose ${i} von ${tot}</div>
    <h1 style="margin-top:2px">${c.ic||''} ${esc(when)}</h1><div style="line-height:1.4">${esc(m?m[1]:'')}</div>
@@ -4269,6 +4278,7 @@ function pdHtml(w){
 }
 async function pdFinish(wid){
   const w=(S.wkplans||[]).find(x=>x.id===wid);if(!w)return;
+  if((w.state||{}).prep_done){alert('Die Prep ist schon gespeichert. Doppeltes Speichern würde die Garfaktoren verfälschen.');return}
   const ds=pdDishes(w),food=w.plan.prep_food||{},got=(w.state||{}).prep_w||{};
   await run(async()=>{
     for(const [ref,cooked] of Object.entries(got)){
