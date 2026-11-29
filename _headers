@@ -1,0 +1,16 @@
+/intro.mp4
+  Cache-Control: public, max-age=2592000
+/intro-frames/*
+  Cache-Control: public, max-age=2592000
+/day/*
+  Cache-Control: public, max-age=604800
+/ic/*
+  Cache-Control: public, max-age=604800
+/*.png
+  Cache-Control: public, max-age=86400
+/*.jpg
+  Cache-Control: public, max-age=86400
+/sw.js
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
