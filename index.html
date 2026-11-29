@@ -422,12 +422,12 @@ html .mb .bar i,html .mb .bar span{background:var(--mg)!important}
 <div id="modal" onclick="if(event.target===this)closeModal()"><div class="box" id="mbox"></div></div>
 <nav id="nav"></nav>
 <script>
-const BUILD='20261127181429';
+const BUILD='20261129-1043';
 
 // Die Seite selbst scrollt nicht mehr (Leiste bleibt dadurch fest unten), nur der Hauptbereich
 window.scrollTo=function(x,y){const m=document.getElementById('app');if(!m)return;if(x&&typeof x==='object'){y=x.top||0}m.scrollTop=y||0};
 
-const URL_='https://lscguisukjojqljjfiwa.supabase.co';
+const URL_='https://ironlog-api.ironlog-25bf1e.workers.dev';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxzY2d1aXN1a2pvanFsampmaXdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwODY0NDMsImV4cCI6MjEwNzY2MjQ0M30.Vswgbj0eSKxAMEBwuKz4RhVjvlExdE4ApT5DcOzmVC8';
 const VAPID='BFeJZ983CaGP3CV3g6J9mFhmoF_SJdQJ8fuQtoyAuxhQZpRavBIr3-XrcYZr0ZBV08r6OfJnIBMhuJq3Ms5-2zY';
 const $=s=>document.querySelector(s);
