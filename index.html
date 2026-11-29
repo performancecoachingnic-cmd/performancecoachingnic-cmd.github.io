@@ -422,7 +422,7 @@ html .mb .bar i,html .mb .bar span{background:var(--mg)!important}
 <div id="modal" onclick="if(event.target===this)closeModal()"><div class="box" id="mbox"></div></div>
 <nav id="nav"></nav>
 <script>
-const BUILD='20261129-1043';
+const BUILD='20261129-1111';
 
 // Die Seite selbst scrollt nicht mehr (Leiste bleibt dadurch fest unten), nur der Hauptbereich
 window.scrollTo=function(x,y){const m=document.getElementById('app');if(!m)return;if(x&&typeof x==='object'){y=x.top||0}m.scrollTop=y||0};
@@ -1732,12 +1732,15 @@ function progGoals(){
     return `<div class="card"><div class="row sp"><b>${esc(g.label||g.exercise)} ${nf(+g.target)} kg</b><span class="pill">${val}</span></div><div class="mut" style="margin-top:4px">${sub}</div>${spark(ser)}</div>`}).join('')}`;
 }
 function vFortschritt(){
-  const seg=`<div class="seg">${[['gewicht','Gewicht'],['kraft','Kraft'],['fotos','Fotos']].map(([k,l])=>`<button class="${FSUB===k?'':'g'}" onclick="FSUB='${k}';render();scrollTo(0,0)">${l}</button>`).join('')}</div>`;
+  const seg=`<div class="seg">${[['gewicht','Gewicht'],['kraft','Kraft'],['training','Training'],['essen','Essen'],['erholung','Erholung'],['fotos','Fotos']].map(([k,l])=>`<button class="${FSUB===k?'':'g'}" style="font-size:12px;padding:8px 0" onclick="FSUB='${k}';render();scrollTo(0,0)">${l}</button>`).join('')}</div>`;
   let body='';
   if(FSUB==='gewicht'){
     const A=avg(0,6),B=avg(7,13);
     body=`${A?`<div class="card row" style="gap:16px">${bodySvg(74)}<div><div class="mut">Wochenschnitt</div><div class="big" style="font-style:italic">${fmt(A.v)} kg</div><div class="mut">${B?(A.v-B.v>=0?'+':'')+fmt(A.v-B.v)+' kg zur Vorwoche':'Noch keine Vorwoche'}</div></div></div>`:''}${weighCard()}${fpWeight()}`;
   }else if(FSUB==='kraft')body=`${prHistory().slice(0,3).length?'<h2>Letzte Bestwerte</h2>'+prHistory().slice(0,3).map(x=>medalHtml(x.ex,nf(x.w)+' kg × '+x.r+' · '+dshort(x.day)+(x.prev?' · zuvor '+nf(x.prev)+' kg':''))).join(''):''}${progGoals()}${fpStrength()}`;
+  else if(FSUB==='training')body=fpTraining()||'<div class="card mut">Noch keine Trainingseinheiten mit Sätzen.</div>';
+  else if(FSUB==='essen'){body=fpNutrition();setTimeout(fpLoadNut,0)}
+  else if(FSUB==='erholung')body=fpRecovery();
   else body=photosSection();
   $('#app').innerHTML=`<button class="g s" onclick="tab='mehr';render()" style="margin-bottom:12px">‹ Mehr</button><h1>Fortschritt</h1>${seg}${body}`;
 }
@@ -2661,49 +2664,139 @@ const muscleOf=n=>{const e=S.ex.find(x=>x.name===n&&x.muscle);if(e)return e.musc
   if(/bizeps|curl|preacher|hammer/i.test(t))return 'Bizeps';if(/beinpresse|hack|leg ext/i.test(t))return 'Quadrizeps';
   if(/beinbeuger|deadlift|kreuzheb/i.test(t))return 'Hintere Kette';if(/waden/i.test(t))return 'Waden';if(/adduk|abduk/i.test(t))return 'Beine innen/außen';if(/crunch|bauch/i.test(t))return 'Bauch';return 'Sonstige'};
 
+// ---------- Aufbau-Korridor (Sollkurve zum Zielgewicht) ----------
+function abCfg(){
+  if(S.set.phase!=='aufbau')return null;
+  const c=(S.set.forecast_cfg||{}).__aufbau;if(!c||!c.start||!(+c.kg>0))return null;
+  const lo=+c.lo>0?+c.lo:0.3,hi=+c.hi>0?+c.hi:0.4;
+  return{start:c.start,kg:+c.kg,lo:Math.min(lo,hi),hi:Math.max(lo,hi),mid:(lo+hi)/2,goal:+c.goal>0?+c.goal:(+S.set.target_weight||100)};
+}
+const abAt=(a,rate,d)=>a.kg+rate*daysBetween(a.start,d)/7;
+const abDateFor=(a,rate,kg)=>addDays(a.start,Math.round((kg-a.kg)/rate*7));
+const monthYear=d=>new Date(d+'T00:00:00').toLocaleDateString('de-DE',{month:'short',year:'numeric'});
+
 // ---------- Fortschritt: Körpergewicht ----------
 function wPoints(days){const T=today();return S.bw.filter(b=>!days||daysBetween(b.day,T)<=days).slice().sort((a,b)=>a.day.localeCompare(b.day)).map(b=>({day:b.day,v:+b.kg,est:/Schätzwert/.test(b.note||'')}))}
-function weightChartSvg(days){
-  const pts=wPoints(days);if(pts.length<2)return '<div class="mut">Mindestens zwei Einträge nötig.</div>';
-  const W=340,H=190,L=38,R=10,Tp=12,B=22,pw=W-L-R,ph=H-Tp-B,t0=new Date(pts[0].day+'T00:00:00').getTime(),t1=new Date(pts.at(-1).day+'T00:00:00').getTime()||t0+1;
-  const ma=pts.map(p=>{const lo=daysBetween(p.day,today());const win=pts.filter(q=>{const dd=daysBetween(q.day,p.day);return dd>=0&&dd<=6});return mean(win.map(q=>q.v))});
-  const tw=+S.set.target_weight||null,vs=pts.map(p=>p.v).concat(tw&&tw>Math.min(...pts.map(p=>p.v))-6&&tw<Math.max(...pts.map(p=>p.v))+6?[tw]:[]);
+function weightChartSvg(days,fut){
+  const a=abCfg(),T=today(),pts=wPoints(days);
+  if(pts.length<2&&!a)return '<div class="mut">Mindestens zwei Einträge nötig.</div>';
+  let d0=pts.length?pts[0].day:T,d1=pts.length?pts.at(-1).day:T;
+  if(a){
+    if(fut===-1)d1=abDateFor(a,a.mid,a.goal);else if(fut>0&&addDays(T,fut)>d1)d1=addDays(T,fut);
+    if(days&&a.start<d0&&daysBetween(a.start,T)<=days+7)d0=a.start;
+  }
+  if(d1<=d0)d1=addDays(d0,1);
+  const W=340,H=210,L=38,R=12,Tp=14,B=24,pw=W-L-R,ph=H-Tp-B,t0=new Date(d0+'T00:00:00').getTime(),t1=new Date(d1+'T00:00:00').getTime();
+  const ma=pts.map(p=>{const win=pts.filter(q=>{const dd=daysBetween(q.day,p.day);return dd>=0&&dd<=6});return mean(win.map(q=>q.v))});
+  const vs=pts.map(p=>p.v);
+  if(a){vs.push(abAt(a,a.hi,d1),abAt(a,a.lo,d1));if(a.start>=d0)vs.push(a.kg)}
+  const tw=a?a.goal:(+S.set.target_weight||null);
+  if(tw&&tw>Math.min(...vs)-6&&tw<Math.max(...vs)+4)vs.push(tw);
   let mn=Math.floor(Math.min(...vs)-0.5),mx=Math.ceil(Math.max(...vs)+0.5);if(mx-mn<2){mx+=1;mn-=1}
   const X=d=>L+(new Date(d+'T00:00:00').getTime()-t0)/Math.max(1,t1-t0)*pw,Y=v=>Tp+ph-(v-mn)/(mx-mn)*ph;
-  const step=(mx-mn)>12?4:(mx-mn)>6?2:1,ticks=[];for(let v=Math.ceil(mn/step)*step;v<=mx;v+=step)ticks.push(v);
+  const step=(mx-mn)>24?5:(mx-mn)>12?4:(mx-mn)>6?2:1,ticks=[];for(let v=Math.ceil(mn/step)*step;v<=mx;v+=step)ticks.push(v);
+  const span=daysBetween(d0,d1),nx=5,xl=[];for(let i=0;i<nx;i++){const d=addDays(d0,Math.round(i*span/(nx-1)));xl.push(d)}
+  const xlab=d=>span>200?monthYear(d):wkLabel(d);
   const line=pts.map((p,i)=>(i?'L':'M')+X(p.day).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ');
   const mline=pts.map((p,i)=>(i?'L':'M')+X(p.day).toFixed(1)+' '+Y(ma[i]).toFixed(1)).join(' ');
-  const xl=[];const nx=Math.min(5,pts.length);for(let i=0;i<nx;i++){const k=Math.round(i*(pts.length-1)/Math.max(1,nx-1));xl.push(pts[k])}
+  let corr='';
+  if(a&&d1>a.start){
+    const s0=a.start<d0?d0:a.start,k=r=>abAt(a,r,s0);
+    corr=`<path d="M${X(s0).toFixed(1)} ${Y(k(a.lo)).toFixed(1)} L${X(d1).toFixed(1)} ${Y(abAt(a,a.hi,d1)).toFixed(1)} L${X(d1).toFixed(1)} ${Y(abAt(a,a.lo,d1)).toFixed(1)} Z" style="fill:var(--ac);opacity:.2"/>
+     <path d="M${X(s0).toFixed(1)} ${Y(k(a.mid)).toFixed(1)} L${X(d1).toFixed(1)} ${Y(abAt(a,a.mid,d1)).toFixed(1)}" fill="none" style="stroke:var(--ac)" stroke-width="1.8" stroke-dasharray="5 3"/>
+     <text x="${(W-R-2).toFixed(1)}" y="${(Y(abAt(a,a.hi,d1))-4).toFixed(1)}" font-size="9" style="fill:var(--ac)" text-anchor="end">Soll ${fmt(abAt(a,a.mid,d1),1)}</text>`;
+  }
   const iMin=pts.reduce((m,p,i)=>p.v<pts[m].v?i:m,0),iMax=pts.reduce((m,p,i)=>p.v>pts[m].v?i:m,0),last=pts.length-1;
-  const lab=(i,dy)=>`<text x="${Math.min(W-R-14,Math.max(L+14,X(pts[i].day))).toFixed(1)}" y="${(Y(pts[i].v)+dy).toFixed(1)}" font-size="9" fill="#cfd0da" text-anchor="middle">${fmt(pts[i].v,1)}</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gewichtsverlauf">
-   ${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#2b2b2b" stroke-width="1"/><text x="${L-5}" y="${(Y(v)+3).toFixed(1)}" font-size="9" fill="#8a8b99" text-anchor="end">${v}</text>`).join('')}
-   ${tw&&Y(tw)>=Tp&&Y(tw)<=Tp+ph?`<line x1="${L}" x2="${W-R}" y1="${Y(tw).toFixed(1)}" y2="${Y(tw).toFixed(1)}" stroke="#2ecc71" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${W-R}" y="${(Y(tw)-3).toFixed(1)}" font-size="9" fill="#2ecc71" text-anchor="end">Ziel ${fmt(tw,0)}</text>`:''}
-   <path d="${line}" fill="none" stroke="#6b6b78" stroke-width="1"/>
-   ${pts.map(p=>`<circle cx="${X(p.day).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${pts.length>60?1.6:2.2}" fill="${p.est?'#8a8b99':'#cfd0da'}"/>`).join('')}
-   <path d="${mline}" fill="none" stroke="#6372ff" stroke-width="2.5"/>
-   ${lab(iMax,-5)}${iMin!==iMax?lab(iMin,12):''}${last!==iMax&&last!==iMin?lab(last,-6):''}
-   ${xl.map(p=>`<text x="${X(p.day).toFixed(1)}" y="${H-6}" font-size="9" fill="#8a8b99" text-anchor="middle">${wkLabel(p.day)}</text>`).join('')}
+  const lab=(i,dy)=>`<text x="${Math.min(W-R-14,Math.max(L+14,X(pts[i].day))).toFixed(1)}" y="${(Y(pts[i].v)+dy).toFixed(1)}" font-size="9" style="fill:var(--tx)" text-anchor="middle">${fmt(pts[i].v,1)}</text>`;
+  const todayX=a&&d1>T&&T>=d0?`<line x1="${X(T).toFixed(1)}" x2="${X(T).toFixed(1)}" y1="${Tp}" y2="${Tp+ph}" stroke="#8a8b99" stroke-width="1" stroke-dasharray="2 3"/><text x="${X(T).toFixed(1)}" y="${Tp-3}" font-size="8.5" style="fill:var(--mut)" text-anchor="middle">heute</text>`:'';
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gewichtsverlauf mit Sollkurve">
+   ${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#8a8b99" stroke-opacity=".25" stroke-width="1"/><text x="${L-5}" y="${(Y(v)+3).toFixed(1)}" font-size="9" style="fill:var(--mut)" text-anchor="end">${v}</text>`).join('')}
+   ${tw&&Y(tw)>=Tp&&Y(tw)<=Tp+ph?`<line x1="${L}" x2="${W-R}" y1="${Y(tw).toFixed(1)}" y2="${Y(tw).toFixed(1)}" stroke="#2ecc71" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${L+3}" y="${(Y(tw)-3).toFixed(1)}" font-size="9" fill="#2ecc71">Ziel ${fmt(tw,0)}</text>`:''}
+   ${corr}${todayX}
+   ${pts.length>1?`<path d="${line}" fill="none" stroke="#6b6b78" stroke-width="1"/>`:''}
+   ${pts.map(p=>`<circle cx="${X(p.day).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${pts.length>60?1.6:2.2}" style="fill:${p.est?'var(--mut)':'var(--tx)'}"/>`).join('')}
+   ${pts.length>1?`<path d="${mline}" fill="none" stroke="#6372ff" stroke-width="2.5"/>`:''}
+   ${pts.length?lab(iMax,-5)+(iMin!==iMax?lab(iMin,12):'')+(last!==iMax&&last!==iMin?lab(last,-6):''):''}
+   ${xl.map((d,i)=>`<text x="${X(d).toFixed(1)}" y="${H-7}" font-size="9" style="fill:var(--mut)" text-anchor="${i===0?'start':i===xl.length-1?'end':'middle'}">${xlab(d)}</text>`).join('')}
   </svg>
-  <div class="mut" style="font-size:12px">Punkte = Tageswerte (grau = Wochenschnitt, Schätzwert), blau = 7-Tage-Schnitt${tw?', grün gestrichelt = Zielgewicht':''}.</div>`;
+  <div class="mut" style="font-size:12px">Punkte = Tageswerte, blau = 7-Tage-Schnitt${a?`, goldener Streifen = Soll-Korridor ${fmt(a.lo,1)} bis ${fmt(a.hi,1)} kg pro Woche (gestrichelt = Mitte), grün = Ziel ${fmt(a.goal,0)} kg`:tw?', grün gestrichelt = Zielgewicht':''}.</div>`;
 }
 function weeklyWeights(){
   const wk={};S.bw.forEach(b=>{const w=mondayOf(b.day);(wk[w]??=[]).push(+b.kg)});
   const rows=Object.entries(wk).sort((a,b)=>a[0].localeCompare(b[0])).map(([w,v])=>({w,avg:mean(v),n:v.length,mn:Math.min(...v),mx:Math.max(...v)}));
   rows.forEach((r,i)=>r.d=i?r.avg-rows[i-1].avg:null);return rows;
 }
+// Aufbau: Soll gegen Ist je Woche (Wochen ab Start) und Meilensteine
+function abTables(a,cur){
+  const T=today(),rows=[],n=Math.max(0,Math.floor(daysBetween(a.start,T)/7));
+  for(let i=0;i<=n;i++){
+    const ws=addDays(a.start,i*7),we=addDays(ws,6),xs=S.bw.filter(b=>b.day>=ws&&b.day<=we).map(b=>+b.kg),mid=addDays(ws,3);
+    const sm=abAt(a,a.mid,mid),sl=abAt(a,a.lo,mid),sh=abAt(a,a.hi,mid),ist=xs.length?mean(xs):null;
+    let st='–',cl='mut';
+    if(ist!=null&&i>0){if(ist<sl-0.15){st='zu langsam';cl='warn'}else if(ist>sh+0.15){st='zu schnell';cl='warn'}else{st='im Korridor';cl='ok'}}
+    else if(ist!=null&&i===0){st='Start';cl='mut'}
+    rows.push(`<tr><td>${wkLabel(ws)}</td><td class="mut" style="text-align:right">${fmt(sl,1)}–${fmt(sh,1)}</td><td style="text-align:right">${fmt(sm,1)}</td><td style="text-align:right"><b>${ist!=null?fmt(ist,1):'–'}</b></td><td style="text-align:right" class="${cl}">${ist!=null&&i>0?(ist-sm>=0?'+':'')+fmt(ist-sm,1):''}</td><td style="text-align:right;font-size:12px" class="${cl}">${st}</td></tr>`);
+  }
+  const ms=[];for(let g=Math.ceil((cur+0.01)/2)*2;g<=a.goal+0.001;g+=2){if(g<=cur)continue;ms.push(`<tr><td><b>${g} kg</b></td><td style="text-align:right">${monthYear(abDateFor(a,a.mid,g))}</td><td class="mut" style="text-align:right">${monthYear(abDateFor(a,a.hi,g))} bis ${monthYear(abDateFor(a,a.lo,g))}</td></tr>`)}
+  if(!ms.length||!ms.some(x=>x.includes('<b>'+a.goal+' kg')))ms.push(`<tr><td><b>${a.goal} kg</b></td><td style="text-align:right">${monthYear(abDateFor(a,a.mid,a.goal))}</td><td class="mut" style="text-align:right">${monthYear(abDateFor(a,a.hi,a.goal))} bis ${monthYear(abDateFor(a,a.lo,a.goal))}</td></tr>`);
+  return{weeks:rows.reverse().join(''),miles:ms.join('')};
+}
+async function saveAufbau(){
+  const g=id=>num(document.getElementById(id).value);
+  const kg=g('ab_kg'),lo=g('ab_lo'),hi=g('ab_hi'),goal=g('ab_goal'),st=document.getElementById('ab_start').value;
+  if(!(kg>30&&kg<250&&lo>0&&hi>=lo&&goal>kg&&/^\d{4}-\d{2}-\d{2}$/.test(st)))return alert('Bitte Startdatum, Startgewicht, Tempo von/bis und Ziel prüfen.');
+  await run(async()=>{
+    const c={...(S.set.forecast_cfg||{}),__aufbau:{start:st,kg,lo,hi,goal}};
+    await patch('settings','device_key=eq.'+KEY,{forecast_cfg:c,target_weight:goal,target_rate:(lo+hi)/2});
+    await load();render()});
+}
+function abEditor(a){
+  const inp=(id,v,l,t)=>`<div style="flex:1 1 44%"><div class="mut" style="font-size:12px">${l}</div><input id="${id}" ${t==='date'?'type="date"':'inputmode="decimal"'} value="${v}" style="width:100%"></div>`;
+  return `<details class="card"><summary style="font-size:16px;color:var(--tx);font-weight:700;margin:0">Aufbau-Ziel anpassen</summary><div style="margin-top:8px"><div class="row wrap" style="gap:8px">${inp('ab_start',a.start,'Start am','date')}${inp('ab_kg',fmt(a.kg,1),'Startgewicht (kg)')}${inp('ab_lo',fmt(a.lo,2),'Tempo von (kg/Woche)')}${inp('ab_hi',fmt(a.hi,2),'Tempo bis (kg/Woche)')}${inp('ab_goal',fmt(a.goal,0),'Zielgewicht (kg)')}</div><button style="margin-top:10px" onclick="saveAufbau()">Speichern</button></div></details>`;
+}
 function fpWeight(){
   const rows=weeklyWeights(),T=today();if(!rows.length)return '';
-  const A=avg(0,6),first=rows[0],cur=A?A.v:rows.at(-1).avg,slope=weightSlopeWk(),tw=+S.set.target_weight||null;
+  const a=abCfg(),A=avg(0,6),first=rows[0],cur=A?A.v:rows.at(-1).avg,slope=weightSlopeWk(),tw=a?a.goal:(+S.set.target_weight||null);
   const peak=Math.max(...rows.slice(-14).map(r=>r.avg)),tile=(l,v,sub)=>`<div class="card" style="flex:1 1 44%;margin:0;padding:10px"><div class="mut" style="font-size:12px">${l}</div><div style="font-size:20px;font-weight:800">${v}</div>${sub?`<div class="mut" style="font-size:12px">${sub}</div>`:''}</div>`;
   const rangeBtn=(d,l)=>`<button class="s ${FP.wr===d?'':'g'}" style="min-height:32px;padding:4px 10px" onclick="FP.wr=${d};render()">${l}</button>`;
+  const futBtn=(d,l)=>`<button class="s ${(FP.wf||0)===d?'':'g'}" style="min-height:32px;padding:4px 10px" onclick="FP.wf=${d};render()">${l}</button>`;
   const tbl=rows.slice(-14).reverse().map(r=>`<tr><td>${wkLabel(r.w)}</td><td style="text-align:right"><b>${fmt(r.avg)}</b></td><td style="text-align:right" class="${r.d==null?'mut':r.d<0?'ok':r.d>0?'warn':'mut'}">${r.d==null?'–':(r.d>0?'+':'')+fmt(r.d)}</td><td class="mut" style="text-align:right">${fmt(r.mn,1)}–${fmt(r.mx,1)}</td><td class="mut" style="text-align:right">${r.n}</td></tr>`).join('');
   const days=S.bw.slice(0,45).map(b=>`<tr><td>${new Date(b.day+'T00:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}</td><td style="text-align:right"><b>${fmt(+b.kg)}</b></td><td class="mut">${/Schätzwert/.test(b.note||'')?'Wochenschnitt':''}</td></tr>`).join('');
+  let tiles,abBlock='';
+  if(a){
+    const dd=daysBetween(a.start,T),soll=abAt(a,a.mid,T),tempo=dd>=7&&A?(cur-a.kg)/(dd/7):null,left=a.goal-cur;
+    const etaSoll=left<=0?'erreicht':monthYear(addDays(T,Math.round(left/a.mid*7)));
+    tiles=tile('Ist heute (7-Tage-Ø)',fmt(cur,1)+' kg',A?A.n+' Wägungen':'')+tile('Soll heute',fmt(soll,1)+' kg',cur-soll>=0?'Ist '+fmt(cur-soll,1)+' kg darüber':'Ist '+fmt(soll-cur,1)+' kg darunter')+tile('Tempo seit Start',tempo!=null?(tempo>=0?'+':'')+fmt(tempo,2)+' kg/Wo.':'ab 7 Tagen','Ziel '+fmt(a.lo,1)+' bis '+fmt(a.hi,1)+' kg pro Woche')+tile('Noch bis '+fmt(a.goal,0)+' kg',left>0?fmt(left,1)+' kg':'erreicht',left>0?'bei Soll-Tempo '+etaSoll:'');
+    const t=abTables(a,cur);
+    abBlock=`${weekCard('Soll gegen Ist (Wochen ab Aufbau-Start)',true,`<table><tr class="mut" style="font-size:12px"><td>Woche ab</td><td style="text-align:right">Korridor</td><td style="text-align:right">Soll</td><td style="text-align:right">Ist Ø</td><td style="text-align:right">Δ</td><td style="text-align:right">Status</td></tr>${t.weeks}</table><div class="mut" style="font-size:12px;margin-top:6px">Soll und Korridor für die Wochenmitte. "Im Korridor" heißt: dein Wochenschnitt liegt zwischen ${fmt(a.lo,1)} und ${fmt(a.hi,1)} kg Zunahme pro Woche (mit 150 g Toleranz).</div>`)}
+    ${weekCard('Meilensteine bis '+fmt(a.goal,0)+' kg',false,`<table><tr class="mut" style="font-size:12px"><td>Gewicht</td><td style="text-align:right">Soll-Tempo</td><td style="text-align:right">frühestens bis spätestens</td></tr>${t.miles}</table><div class="mut" style="font-size:12px;margin-top:6px">Gerechnet vom Startgewicht ${fmt(a.kg,1)} kg am ${wkLabel(a.start)}.</div>`)}
+    ${abEditor(a)}`;
+  }else{
+    tiles=tile('Aktuell (7-Tage-Ø)',fmt(cur)+' kg',A?A.n+' Wägungen':'')+tile('Seit Start',(cur-first.avg>=0?'+':'')+fmt(cur-first.avg)+' kg','ab '+wkLabel(first.w)+' · '+fmt(first.avg)+' kg')+tile('Trend',slope!=null?(slope>=0?'+':'')+fmt(slope)+' kg/Woche':'–','letzte 4 Wochen')+tile(tw?'Zielgewicht '+fmt(tw,0)+' kg':'Höchstwert (Ø)',tw?(cur>tw?'noch '+fmt(cur-tw)+' kg':'erreicht'):fmt(peak)+' kg',tw&&slope&&slope<0&&cur>tw?'ca. '+Math.ceil((cur-tw)/-slope)+' Wochen bei diesem Trend':'');
+  }
   return `<h2>Körpergewicht</h2>
-  <div class="row wrap" style="gap:8px;margin-bottom:8px">${tile('Aktuell (7-Tage-Ø)',fmt(cur)+' kg',A?A.n+' Wägungen':'')}${tile('Seit Start',(cur-first.avg>=0?'+':'')+fmt(cur-first.avg)+' kg','ab '+wkLabel(first.w)+' · '+fmt(first.avg)+' kg')}${tile('Trend',slope!=null?(slope>=0?'+':'')+fmt(slope)+' kg/Woche':'–','letzte 4 Wochen')}${tile(tw?'Zielgewicht '+fmt(tw,0)+' kg':'Höchstwert (Ø)',tw?(cur>tw?'noch '+fmt(cur-tw)+' kg':'erreicht'):fmt(peak)+' kg',tw&&slope&&slope<0&&cur>tw?'ca. '+Math.ceil((cur-tw)/-slope)+' Wochen bei diesem Trend':'')}</div>
-  <div class="card"><div class="row" style="gap:6px;margin-bottom:8px">${rangeBtn(28,'4 Wo.')}${rangeBtn(56,'8 Wo.')}${rangeBtn(84,'12 Wo.')}${rangeBtn(0,'Alles')}</div>${weightChartSvg(FP.wr)}</div>
-  ${weekCard('Wochen-Tabelle (Ø je Woche)',true,`<table><tr class="mut" style="font-size:12px"><td>Woche ab</td><td style="text-align:right">Ø kg</td><td style="text-align:right">Δ</td><td style="text-align:right">min–max</td><td style="text-align:right">Tage</td></tr>${tbl}</table><div class="mut" style="font-size:12px;margin-top:6px">Δ = Veränderung zur Vorwoche. Wochen bis 11.10. sind deine eingetragenen Wochenschnitte.</div>`)}
+  <div class="row wrap" style="gap:8px;margin-bottom:8px">${tiles}</div>
+  <div class="card"><div class="mut" style="font-size:12px;margin-bottom:4px">Rückblick</div><div class="row" style="gap:6px;margin-bottom:8px">${rangeBtn(28,'4 Wo.')}${rangeBtn(56,'8 Wo.')}${rangeBtn(84,'12 Wo.')}${rangeBtn(0,'Alles')}</div>
+   ${a?`<div class="mut" style="font-size:12px;margin-bottom:4px">Ausblick</div><div class="row" style="gap:6px;margin-bottom:8px">${futBtn(0,'Aus')}${futBtn(56,'8 Wo.')}${futBtn(112,'16 Wo.')}${futBtn(-1,'Bis '+fmt(a.goal,0)+' kg')}</div>`:''}
+   ${weightChartSvg(FP.wr,a?(FP.wf==null?56:FP.wf):0)}</div>
+  ${abBlock}
+  ${weekCard('Wochen-Tabelle (Ø je Woche)',!a,`<table><tr class="mut" style="font-size:12px"><td>Woche ab</td><td style="text-align:right">Ø kg</td><td style="text-align:right">Δ</td><td style="text-align:right">min–max</td><td style="text-align:right">Tage</td></tr>${tbl}</table><div class="mut" style="font-size:12px;margin-top:6px">Δ = Veränderung zur Vorwoche. Wochen bis 11.10. sind deine eingetragenen Wochenschnitte.</div>`)}
   ${weekCard('Alle Tageswerte (letzte 45)',false,`<table>${days}</table>`)}`;
+}
+
+// ---------- Fortschritt: Erholung (Schritte, Schlaf, Puls, HRV) ----------
+function fpRecovery(){
+  const dm=(S.dm||[]).slice().sort((a,b)=>b.day.localeCompare(a.day));
+  if(!dm.length)return '<div class="card mut">Noch keine Werte. Schritte und Schlaf kommen automatisch über den iPhone-Kurzbefehl (Mehr → iPhone-Automatik) oder du trägst sie von Hand ein.</div>';
+  const av=k=>{const v=dm.slice(0,7).map(r=>+r[k]).filter(x=>x>0);return v.length?mean(v):null};
+  const tile=(l,v,sub)=>`<div class="card" style="flex:1 1 44%;margin:0;padding:10px"><div class="mut" style="font-size:12px">${l}</div><div style="font-size:20px;font-weight:800">${v}</div>${sub?`<div class="mut" style="font-size:12px">${sub}</div>`:''}</div>`;
+  const st=av('steps'),sl=av('sleep_h'),hr=av('resting_hr'),hv=av('hrv_ms');
+  const mx=Math.max(1,...dm.map(r=>+r.steps||0));
+  const rows=dm.map(r=>`<tr><td>${new Date(r.day+'T00:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}</td><td style="text-align:right"><b>${r.steps!=null?Math.round(r.steps).toLocaleString('de-DE'):'–'}</b></td><td style="text-align:right">${r.sleep_h!=null?fmt(r.sleep_h,1)+' h':'–'}</td><td class="mut" style="text-align:right">${r.resting_hr!=null?Math.round(r.resting_hr):'–'}</td><td class="mut" style="text-align:right">${r.hrv_ms!=null?fmt(r.hrv_ms,0):'–'}</td></tr>`).join('');
+  const bars=dm.slice(0,14).reverse().map(r=>`<div class="row" style="gap:8px;margin:3px 0"><span class="mut" style="width:44px;font-size:12px">${wkLabel(r.day)}</span><div class="bar" style="flex:1"><i style="width:${(+r.steps||0)/mx*100}%"></i></div><span style="width:52px;text-align:right;font-size:12px">${r.steps!=null?Math.round(r.steps/100)/10+' k':'–'}</span></div>`).join('');
+  return `<h2>Erholung</h2><div class="row wrap" style="gap:8px;margin-bottom:8px">${tile('Schritte (Ø 7 Tage)',st!=null?Math.round(st).toLocaleString('de-DE'):'–','')}${tile('Schlaf (Ø 7 Tage)',sl!=null?fmt(sl,1)+' h':'–','')}${tile('Ruhepuls (Ø)',hr!=null?Math.round(hr)+' bpm':'–','')}${tile('HRV (Ø)',hv!=null?Math.round(hv)+' ms':'–','')}</div>
+  <div class="card"><div class="mut" style="margin-bottom:6px">Schritte pro Tag</div>${bars}</div>
+  ${weekCard('Tabelle (letzte 14 Tage)',true,`<table><tr class="mut" style="font-size:12px"><td>Tag</td><td style="text-align:right">Schritte</td><td style="text-align:right">Schlaf</td><td style="text-align:right">Puls</td><td style="text-align:right">HRV</td></tr>${rows}</table>`)}`;
 }
 
 // ---------- Fortschritt: Kraft ----------
