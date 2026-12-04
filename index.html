@@ -2,6 +2,10 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<script>
+// Neue Adresse (Nic 04.12.2026): ironlogapp.pages.dev. Der alte Link leitet dorthin um (die alte App unter /alt/ bleibt).
+if (/github\.io$/.test(location.hostname)) location.replace('https://ironlogapp.pages.dev' + location.pathname.replace(/^\/(index\.html)?$/, '/') + location.search + location.hash);
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#14181c">
 <meta name="description" content="Training, Essen und Fortschritt an einem Ort.">
