@@ -6,7 +6,8 @@
 /* Aufbau wie eine native App (Nic 04.12.2026): Kopfzeile und Leiste stehen fest, nur der Bereich dazwischen
    scrollt und federt nach. Die Seite selbst scrollt nie, darum wird die Kopfzeile nicht mitgezogen. */
 html,body{height:var(--app-h,100%);overflow:hidden;overscroll-behavior:none}
-html{background:var(--bg)}
+html{background:var(--bg);touch-action:manipulation}
+html.ios-luecke{background:var(--card)}html.ios-luecke .nav{padding-bottom:0}
 body{background:var(--bg);color:var(--text);font:400 var(--fs)/1.4 var(--font);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#14181c">
 <meta name="description" content="Training, Essen und Fortschritt an einem Ort.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,16 +17,20 @@
 <link rel="stylesheet" href="css/ui.css">
 <script>
 // iPhone-Homescreen-App (Nic 04.12.2026): iOS meldet die Fensterhöhe teils zu klein, dann hängen Leiste und
-// Ladebildschirm nicht am unteren Rand. In der installierten App gilt die volle Bildschirmhöhe.
+// Ladebildschirm nicht am unteren Rand. Inhalt bleibt im Fenster, der Streifen darunter bekommt die Farbe der Leiste.
 (function () {
   function h() {
     var v = Math.max(window.innerHeight, document.documentElement.clientHeight);
     if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
       var s = window.innerWidth < window.innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-      if (s > v && s - v < 160) v = s;
+      // Den Streifen unter dem Fenster malt iOS nur in der Hintergrundfarbe: weiß wie die Leiste (Klasse ios-luecke)
+      document.documentElement.classList.toggle('ios-luecke', s - v > 20 && s - v < 160);
     }
     document.documentElement.style.setProperty('--app-h', v + 'px');
   }
+  // Kein Zoomen wie in einer echten App (Nic 04.12.2026): Zwei-Finger-Zoom und Doppeltippen aus
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
   h(); window.addEventListener('resize', h); window.addEventListener('orientationchange', function () { setTimeout(h, 300); });
   document.addEventListener('focusout', function () { setTimeout(h, 400); });
 })();

@@ -10,6 +10,7 @@ import { dsFaellig } from '../daten_supps.js';
 import { abmelden } from './login.js';
 import { tourZuruecksetzen } from './tour.js';
 import { nachtragen, nachtragenAktion, nachtragenAenderung } from './nachtragen.js';
+import { miStandJetzt, miPruefen, miEinschalten, miAusschalten, miTest } from '../mitteilungen.js';
 
 let mSeite = null;   // offene Unterseite
 export const mehrSeite = (id) => { mSeite = id; mZ = null; };
@@ -241,16 +242,30 @@ function mErWann(D, k) {
   if (k === 'wasser') return `Alle ${E.alle} Std. von ${E.von} bis ${E.bis}`;
   const t = suppTermine(D).map((g) => g.t); return t.length ? `${t.join(' · ')} · zu den Einnahmezeiten` : 'Keine Supplements eingetragen';
 }
+// Karte „Auf diesem Handy“: Mitteilungen erlauben, Test senden (Nic 04.12.2026)
+const M_MI = {
+  vorschau: ['In der Vorschau gibt es keine Mitteilungen.', ''],
+  installieren: ['Auf dem iPhone gehen Mitteilungen nur in der installierten App: in Safari auf <b>Teilen</b>, dann <b>„Zum Home-Bildschirm“</b>, und die App von dort öffnen.', ''],
+  nein: ['Dieser Browser kann keine Mitteilungen. Nimm die installierte App oder Chrome/Safari.', ''],
+  blockiert: ['Mitteilungen sind blockiert. In den Handy-Einstellungen bei Iron Log (Mitteilungen) erlauben, dann die App neu öffnen.', ''],
+  aus: ['Noch aus. Einmal erlauben, dann kommen die Erinnerungen unten aufs Handy, auch wenn die App zu ist.', '<button class="btn primary block" data-h="mian">Mitteilungen erlauben</button>'],
+  an: ['Eingeschaltet. Die Erinnerungen kommen zur Uhrzeit, aber nur, wenn es noch nicht erledigt ist.', '<div class="row" style="gap:8px"><button class="btn block" data-h="mitest" style="flex:1">Test senden</button><button class="btn ghost" data-h="miaus">Ausschalten</button></div>'],
+};
+function mMiKarte() {
+  const [text, knopf] = M_MI[miStandJetzt()] || M_MI.aus;
+  return `<section class="card"><div class="card-h"><h2>Auf diesem Handy</h2><span class="meta">${miStandJetzt() === 'an' ? 'an' : 'aus'}</span></div>
+    <div class="muted"${knopf ? ' style="margin-bottom:12px"' : ''}>${text}</div>${knopf}</section>`;
+}
 function mErinnerungen(D) {
   const E = D.erinnerungen;
-  return `<section class="card">
+  return `${mMiKarte()}<section class="card">
     <div class="card-h"><h2>Mitteilungen</h2><span class="meta">${Object.values(E).filter((x) => x.an).length} aktiv</span></div>
     <div class="list">${M_ER.map(([k, l]) => `<div class="li">
       <span class="check${E[k].an ? ' on' : ''}" role="checkbox" aria-checked="${E[k].an}" tabindex="0" aria-label="Erinnerung ${l}" data-h="meran" data-k="${k}">${ic('check')}</span>
       <div class="body"${E[k].an ? '' : ' style="opacity:.55"'}><b>${l}</b><div class="muted">${mErWann(D, k)}</div></div>
       ${k === 'training' || k === 'wasser' ? `<button class="btn ghost small" data-h="meredit" data-k="${k}" aria-label="${l} einstellen">${ic('pen', 16)}</button>` : ''}</div>`).join('')}</div>
   </section>
-  <div class="small muted" style="margin:0 4px">Kommt als Mitteilung aufs Handy. Uhrzeiten änderst du bei Einstellungen, im Essensplan und bei Supplements. In der Vorschau kommen noch keine Mitteilungen.</div>`;
+  <div class="small muted" style="margin:0 4px">Uhrzeiten änderst du bei Einstellungen, im Essensplan und bei Supplements. Mahlzeiten-Erinnerungen kommen nur mit aktivem Essensplan.</div>`;
 }
 function mErSheet(D, k) {
   const E = D.erinnerungen[k], chips = (h, wert, opts) => `<div class="row" style="gap:6px;flex-wrap:wrap">${opts.map(([v, l]) => `<button class="chip${v === wert ? ' on' : ''}" data-h="${h}" data-v="${v}">${l}</button>`).join('')}</div>`;
@@ -272,7 +287,7 @@ export function mehrAenderung(el, D, render) {
   if (k === 'train_time' && /^\d\d:\d\d$/.test(v)) setze(D.plan, 'time', v, `Training um ${v}`);
 }
 
-export function mehrNach(D, render) { if (mSeite === 'ziele' && mZ) mZieleBinden(D, render); if (mSeite === 'bibliothek') bibliothekNach(); if (mSeite === 'ki') coachNach(); }
+export function mehrNach(D, render) { if (mSeite === 'ziele' && mZ) mZieleBinden(D, render); if (mSeite === 'bibliothek') bibliothekNach(); if (mSeite === 'ki') coachNach(); if (mSeite === 'erinnerungen') { const vor = miStandJetzt(); miPruefen().then((n) => { if (n !== vor && mSeite === 'erinnerungen') render(); }).catch(() => {}); } }
 
 export function mehr(D) {
   if (mSeite === 'ziele') { if (!mZ) mZ = { ziel: { ...D.settings }, r: { kg: D.weight.today || D.weight.last || 80, ...D.profil } }; return mZiele(D); }
@@ -333,6 +348,9 @@ export function mehrAktion(el, D, render, go) {
   }
   if (h === 'mzreset') { mZ.ziel = { ...D.settings }; render(); }
   if (h === 'mesex') { const alt = D.profil.sex; D.profil.sex = el.dataset.k; render(); if (alt !== D.profil.sex) toast(D.profil.sex === 'm' ? 'Mann' : 'Frau', () => { D.profil.sex = alt; }, render); }
+  if (h === 'mian') { el.disabled = true; miEinschalten().then(() => { render(); toast('Mitteilungen an'); }, (e) => { render(); toast(e.message || 'Hat nicht geklappt'); }); return; }
+  if (h === 'miaus') { miAusschalten().then(() => { render(); toast('Mitteilungen aus'); }, () => { render(); toast('Hat nicht geklappt'); }); return; }
+  if (h === 'mitest') { el.disabled = true; miTest().then(() => { el.disabled = false; toast('Test gesendet, kommt gleich'); }, (e) => { el.disabled = false; toast(e.message); }); return; }
   if (h === 'meran') { const E = D.erinnerungen[el.dataset.k]; E.an = !E.an; render(); toast(`Erinnerung ${M_ER.find((x) => x[0] === el.dataset.k)[1]} ${E.an ? 'an' : 'aus'}`, () => { E.an = !E.an; }, render); }
   if (h === 'meredit') mErSheet(D, el.dataset.k);
   if (h === 'mervor') { D.erinnerungen.training.vorher = +el.dataset.v; mErSheet(D, 'training'); render(); }

@@ -6,6 +6,7 @@
 import { API_STANDARD } from './api.js';
 import { trainingAusServer, trainingSoll, trainingOps, planHeute, heuteIso } from './daten_training.js';
 import { suppsAbfragen, suppsAusServer, suppsSoll, suppsOps } from './daten_supps.js';
+import { termine } from './termine.js';
 import { essenAbfragen, essenAltplanAbfrage, essenAusServer, essenSoll, essenOps } from './daten_essen.js';
 
 const SPEICHER = 'ironlog_daten', SCHLANGE = 'ironlog_schlange', STAND = 'ironlog_stand', IDS = 'ironlog_ids';
@@ -73,8 +74,8 @@ function sollStand(D, alt) {
   for (const g of D.verlauf.gewicht) gew[g.d] = g.kg;
   if (D.weight.today) gew[heuteIso()] = D.weight.today;
   return {
-    settings: { kcal_target: Math.round(S.kcal), water_goal_ml: Math.round(S.water_goal_ml), weigh_time: `${S.weigh_time}:00`, height_cm: D.profil.cm || null, ...T.felder,
-      app: { makros: { p: S.p, c: S.c, f: S.f }, profil: D.profil, erinnerungen: D.erinnerungen, trainingszeit: D.plan.time, eigeneUeb: D.eigeneUeb || [], ...(D.posen ? { posen: D.posen } : {}), ...T.app, ...E.app, ...SP.app } },
+    settings: { kcal_target: Math.round(S.kcal), water_goal_ml: Math.round(S.water_goal_ml), weigh_time: `${S.weigh_time}:00`, height_cm: D.profil.cm || null, ...T.felder, tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin'; } catch (e) { return 'Europe/Berlin'; } })(),
+      app: { makros: { p: S.p, c: S.c, f: S.f }, profil: D.profil, erinnerungen: D.erinnerungen, trainingszeit: D.plan.time, eigeneUeb: D.eigeneUeb || [], ...(D.posen ? { posen: D.posen } : {}), ...T.app, ...E.app, ...SP.app, push: termine(D) } },   // Erinnerungs-Termine (termine.js), der Server schickt sie
     gewicht: gew,
     training: T,
     essen: { zeilen: E.zeilen, wasser: E.wasser, plaene: E.plaene },
@@ -117,6 +118,8 @@ export function datenStart(D, aufNeu, aufAbgemeldet) {
       const saetze = sitz.length ? await anfrage('GET', `sets?select=session_id,exercise,set_no,weight_kg,reps&session_id=gte.${ab}&order=session_id,set_no`) : [];
       ausServer(D, s[0], bw, [tage, ueb, sitz, saetze, notizen], { food: essen, foods, drinks, plaene, altZeilen }, [meds, zyklen, medlog]); D.sitzWeg = []; D0 = structuredClone(sollStand(D, null));   // Kopie: sonst teilt der Vergleichsstand Objekte mit D und Änderungen fallen nicht auf
       if (D.essenUmgewandelt && !(s[0] && s[0].app && s[0].app.essen_umgewandelt)) D0 = { ...D0, essen: { ...D0.essen, plaene: Object.fromEntries(Object.entries(D0.essen.plaene).filter(([id]) => !id.startsWith('tmp_'))) }, settings: { ...D0.settings, app: { ...D0.settings.app, essen_umgewandelt: false } } };   // umgewandelte Pläne gleich speichern
+      // Erinnerungs-Termine und Zeitzone: Vergleich gegen den Server-Stand, damit neu berechnete Termine (jeden Tag andere) gespeichert werden
+      if (s[0]) D0 = { ...D0, settings: { ...D0.settings, tz: s[0].tz ?? null, app: { ...D0.settings.app, push: (s[0].app && s[0].app.push) || null } } };
       schreib(STAND, D0); schreib(SPEICHER, D); datenStatus.fehler = ''; melde();
     } catch (e) { if (e.abgemeldet) aufAbgemeldet(); else { datenStatus.fehler = 'offline'; melde(); } }
   })();
