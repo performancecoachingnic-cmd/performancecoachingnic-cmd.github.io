@@ -63,7 +63,7 @@ const M_GRUPPEN = (D) => {
     ['Extras', [
       ['bibliothek', 'buch', 'Übungsbibliothek', `${UEB.length} Übungen`],
       ['nachtragen', 'uhr', 'Nachtragen', 'Vergangene Tage ergänzen'],
-      ['ki', 'chat', 'KI-Coach', 'Fragen zu Training und Essen'],
+      // KI-Coach entfernt (Nic 04.12.2026: „entferne den KI-Coach einfach“), Code bleibt in coach.js
       ['rang', 'medaille', 'Rang', `${rg.name} · ${D.einheitenGesamt || 0} Einheiten${rg.naechster ? ` · ${rg.naechster[0] - (D.einheitenGesamt || 0)} bis ${rg.naechster[1]}` : ''}`],
     ]],
     ['Einstellungen', [

@@ -24,7 +24,6 @@ const T_ALLE = [
   { tab: 'essen', ziel: () => tNav('mehr'), tippen: true, titel: 'Zum Rest', text: 'Tipp unten auf „Mehr“.' },
   { tab: 'mehr', ziel: () => tZeile('fortschritt'), titel: 'Fortschritt', text: 'Gewicht, Essen der Woche, Kraft und Progress-Fotos.' },
   { tab: 'mehr', ziel: () => tZeile('ziele'), titel: 'Ziele', text: 'Kalorien, Makros und Wasser. Der Rechner macht das für dich, wenn du es brauchst. Jetzt musst du nichts tun.' },
-  { tab: 'mehr', ziel: () => tZeile('ki'), titel: 'KI-Coach', text: 'Frag alles zu Training und Essen. Er kennt deine Zahlen und ändert nichts ohne dein Okay.' },
   { tab: 'mehr', ziel: () => document.querySelector('#top .top-med'), titel: 'Dein Rang', text: 'Oben rechts: deine Medaille. Jedes Training bringt dich weiter, Eisen, Stahl, Titan, Carbon.' },
   { tab: 'heute', ziel: () => null, titel: 'Das war’s', text: 'Jeder Bereich erklärt sich beim ersten Öffnen noch mal kurz. Viel Erfolg!', fertig: 'Los geht’s' },
 ];
@@ -53,7 +52,7 @@ const T_BEREICH = {
   mehr: [
     { ziel: () => tZeile('fortschritt'), titel: 'Mehr', text: 'Hier liegt alles, was du nicht jeden Tag brauchst. Fortschritt: Gewicht, Essen, Kraft, Fotos.' },
     { ziel: () => tZeile('ziele'), titel: 'Ziele', text: 'Kalorien, Makros und Wasser. Der Rechner hilft beim Einstellen.' },
-    { ziel: () => tZeile('supps'), titel: 'Einträge und Extras', text: 'Supplements, Übungsbibliothek, Nachtragen, KI-Coach, Rang und Einstellungen. Jeder Bereich erklärt sich beim ersten Öffnen.' },
+    { ziel: () => tZeile('supps'), titel: 'Einträge und Extras', text: 'Supplements, Übungsbibliothek, Nachtragen, Rang und Einstellungen. Jeder Bereich erklärt sich beim ersten Öffnen.' },
   ],
   fortschritt: [
     { ziel: () => tKarte('Gewicht'), titel: 'Fortschritt', text: 'Gewicht mit 7-Tage-Schnitt und Tempo gegen dein Ziel. „Details“ zeigt den Verlauf.' },
