@@ -1,8 +1,12 @@
 /* Iron Log – Grundbausteine. Seiten nutzen nur diese Klassen. */
 *{box-sizing:border-box;margin:0;padding:0}
 /* kein Nachfedern/Überscrollen am Seitenende (Nic 03.12.2026) */
-html{background:var(--bg);overscroll-behavior:none}
-html,body{overscroll-behavior-y:none}
+/* Nachfedern beim Scrollen erlaubt (Nic 04.12.2026); was dabei sichtbar wird, hat die Farbe der Kante:
+   oben wie die Kopfzeile, unten wie die Leiste (html-Hintergrund), statt grauer Fläche */
+html{background:var(--card)}
+body{position:relative;min-height:100vh;min-height:100dvh}
+body::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:100vh;background:var(--head);pointer-events:none}
+body:has(#top[hidden])::before{background:var(--card)}
 body{background:var(--bg);color:var(--text);font:400 var(--fs)/1.4 var(--font);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 
