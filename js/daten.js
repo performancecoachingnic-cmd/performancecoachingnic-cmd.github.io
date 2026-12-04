@@ -18,7 +18,7 @@ const key = () => localStorage.getItem('ironlog_key') || '';
 export function leer() {
   return {
     settings: { kcal: 2200, p: 150, c: 230, f: 70, water_goal_ml: 3000, weigh_time: '07:00', photo_day: 7, photo_time: '10:15' },
-    fotos: [],
+    fotos: [], eigeneUeb: [],
     weight: { today: null, last: null },
     profil: { sex: 'm', cm: null, alter: null, akt: 1.55, ziel: 'ab', tempo: 'normal', eigen: null },
     water: [],
@@ -52,6 +52,7 @@ function ausServer(D, s, bw, tr, es, sp) {
     D.profil = { ...D.profil, ...(a.profil || {}), cm: s.height_cm || (a.profil || {}).cm || D.profil.cm };
     if (a.erinnerungen) D.erinnerungen = a.erinnerungen;
     if (a.trainingszeit) D.plan.time = a.trainingszeit;
+    D.eigeneUeb = a.eigeneUeb || [];
   }
   if (tr) trainingAusServer(D, s, ...tr);
   if (es) essenAusServer(D, s, es);
@@ -72,7 +73,7 @@ function sollStand(D, alt) {
   if (D.weight.today) gew[heuteIso()] = D.weight.today;
   return {
     settings: { kcal_target: Math.round(S.kcal), water_goal_ml: Math.round(S.water_goal_ml), weigh_time: `${S.weigh_time}:00`, height_cm: D.profil.cm || null, ...T.felder,
-      app: { makros: { p: S.p, c: S.c, f: S.f }, profil: D.profil, erinnerungen: D.erinnerungen, trainingszeit: D.plan.time, ...T.app, ...E.app, ...SP.app } },
+      app: { makros: { p: S.p, c: S.c, f: S.f }, profil: D.profil, erinnerungen: D.erinnerungen, trainingszeit: D.plan.time, eigeneUeb: D.eigeneUeb || [], ...T.app, ...E.app, ...SP.app } },
     gewicht: gew,
     training: T,
     essen: { zeilen: E.zeilen, wasser: E.wasser, plaene: E.plaene },
@@ -114,7 +115,7 @@ export function datenStart(D, aufNeu, aufAbgemeldet) {
       const [essen, foods, drinks, plaene, meds, zyklen, medlog] = await Promise.all([...essenAbfragen(vor84()), ...suppsAbfragen()].map((q) => anfrage('GET', q)));
       const altZeilen = !(s[0] && s[0].app && s[0].app.essen_umgewandelt) && plaene.some((p) => p.kind !== 'v2') ? await anfrage('GET', essenAltplanAbfrage) : null;
       const saetze = sitz.length ? await anfrage('GET', `sets?select=session_id,exercise,set_no,weight_kg,reps&session_id=gte.${ab}&order=session_id,set_no`) : [];
-      ausServer(D, s[0], bw, [tage, ueb, sitz, saetze, notizen], { food: essen, foods, drinks, plaene, altZeilen }, [meds, zyklen, medlog]); D.sitzWeg = []; D0 = sollStand(D, null);
+      ausServer(D, s[0], bw, [tage, ueb, sitz, saetze, notizen], { food: essen, foods, drinks, plaene, altZeilen }, [meds, zyklen, medlog]); D.sitzWeg = []; D0 = structuredClone(sollStand(D, null));   // Kopie: sonst teilt der Vergleichsstand Objekte mit D und Änderungen fallen nicht auf
       if (D.essenUmgewandelt && !(s[0] && s[0].app && s[0].app.essen_umgewandelt)) D0 = { ...D0, essen: { ...D0.essen, plaene: Object.fromEntries(Object.entries(D0.essen.plaene).filter(([id]) => !id.startsWith('tmp_'))) }, settings: { ...D0.settings, app: { ...D0.settings.app, essen_umgewandelt: false } } };   // umgewandelte Pläne gleich speichern
       schreib(STAND, D0); schreib(SPEICHER, D); datenStatus.fehler = ''; melde();
     } catch (e) { if (e.abgemeldet) aufAbgemeldet(); else { datenStatus.fehler = 'offline'; melde(); } }
@@ -127,7 +128,7 @@ export function datenMerken(D) {
   const neu = sollStand(D, D0), ops = unterschied(D0, neu);
   schreib(SPEICHER, D);
   if (!ops.length) return;
-  schreib(SCHLANGE, [...lies(SCHLANGE, []), ...ops]); D0 = neu; schreib(STAND, D0);
+  schreib(SCHLANGE, [...lies(SCHLANGE, []), ...ops]); D0 = structuredClone(neu); schreib(STAND, D0);
   senden();
 }
 

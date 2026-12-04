@@ -11,12 +11,15 @@ export const DS_UHR = { morgens: '07:30', mittags: '12:30', abends: '20:00', 'vo
 const dsZeitAusUhr = (t) => { const h = +String(t || '07').slice(0, 2); return h < 11 ? 'morgens' : h < 16 ? 'mittags' : 'abends'; };
 
 export function suppsAbfragen() {
-  return ['meds?active=eq.true&select=id,name,kind,dose,weekdays,time_of_day,cycle_id,start_day,end_day&order=time_of_day,id',
+  return ['meds?active=eq.true&select=id,name,kind,dose,weekdays,time_of_day,cycle_id,start_day,end_day,interval_days,anchor_day&order=time_of_day,id',
     'cycles?select=id,active,start_day,end_day', `med_log?planned_day=gte.${dsIso(7)}&select=id,med_id,planned_day,skipped&order=id`];
 }
 
+const dsTage = (a, b) => Math.round((new Date(b + 'T00:00') - new Date(a + 'T00:00')) / 864e5);
+// Rhythmus (Nic 04.12.2026): entweder Wochentage oder alle X Tage ab Starttag (Spalten der alten App: interval_days, anchor_day)
 export function dsFaellig(x, iso) {
-  if (x.tage && !x.tage.includes(dsWt(iso))) return false;
+  if (x.alle > 1) { const df = dsTage(x.anker || iso, iso); if (df < 0 || df % x.alle) return false; }
+  else if (x.tage && !x.tage.includes(dsWt(iso))) return false;
   if (x.ab && iso < x.ab) return false;
   if (x.bis && iso > x.bis) return false;
   return true;
@@ -29,7 +32,7 @@ export function suppsAusServer(D, s, meds, zyklen, log) {
     const c = m.cycle_id ? Z[m.cycle_id] : null;
     if (c && !c.active) continue;   // Zyklus nicht aktiv: nicht anzeigen
     const x = { id: m.id, sid: m.id, name: m.name || '', menge: m.dose || '', art: m.kind || 'tablette', uhr: m.time_of_day ? String(m.time_of_day).slice(0, 5) : '',
-      tage: dsListe(m.weekdays), ab: [m.start_day, c && c.start_day].filter(Boolean).sort().pop() || null, bis: [m.end_day, c && c.end_day].filter(Boolean).sort()[0] || null };
+      tage: dsListe(m.weekdays), alle: +m.interval_days || null, anker: m.anchor_day || null, ab: [m.start_day, c && c.start_day].filter(Boolean).sort().pop() || null, bis: [m.end_day, c && c.end_day].filter(Boolean).sort()[0] || null };
     x.zeit = wahl[m.id] || dsZeitAusUhr(x.uhr);
     const L = (log || []).filter((l) => l.med_id === m.id && !l.skipped), heute = L.find((l) => l.planned_day === h);
     x.heute = !!heute; if (heute) x.logId = heute.id;
@@ -45,8 +48,8 @@ export function suppsSoll(D, alt) {
   const sid = (x, k, bekannt) => { if (!x[k] || (alt && !String(x[k]).startsWith('tmp_') && !(x[k] in bekannt))) x[k] = tmpId(); return x[k]; };
   for (const x of D.supps || []) {
     const id = (x.sid ||= tmpId());   // Server-Nummer bleibt auch nach Löschen + Rückgängig (dann wieder aktiv)
-    M[id] = { name: x.name, dose: x.menge || null };
-    if (!(id in A.meds) && String(id).startsWith('tmp_')) Object.assign(M[id], { kind: x.art || 'tablette', weekdays: x.tage || [1, 2, 3, 4, 5, 6, 7], time_of_day: `${DS_UHR[x.zeit] || '07:30'}:00`, active: true });
+    M[id] = { name: x.name, dose: x.menge || null, weekdays: x.tage || [1, 2, 3, 4, 5, 6, 7], interval_days: x.alle > 1 ? x.alle : null, anchor_day: x.alle > 1 ? x.anker || null : null };
+    if (!(id in A.meds) && String(id).startsWith('tmp_')) Object.assign(M[id], { kind: x.art || 'tablette', time_of_day: `${DS_UHR[x.zeit] || '07:30'}:00`, active: true });
     zeit[id] = x.zeit;
     if (x.heute && x.faellig !== false) L[sid(x, 'logId', A.log)] = { med_id: id, planned_day: h };
     else delete x.logId;

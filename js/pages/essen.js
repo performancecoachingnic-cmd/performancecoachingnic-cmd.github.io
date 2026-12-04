@@ -10,17 +10,22 @@ const ePlanMeals = (D) => (ePlan(D) ? D.meals : []);
 const E_TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const eHeute = () => (new Date().getDay() + 6) % 7;
 const eMenge = (z) => (z.m != null ? `${fmt(z.m)} ${z.e === 'Stk' ? 'Stk' : z.e}` : '');
-const eZutTxt = (z) => (z.m != null ? `${eMenge(z)} ${z.n}` : z.n);
+const eZutTxt = (z) => (z.m != null ? `${eMenge(z)} ${eOhneLaden(z.n)}` : eOhneLaden(z.n));
 const eMengenZeile = (m) => m.z.filter((z) => z.m != null).map(eZutTxt).join(' · ');
 const eProTag = (pl) => pl.tage[0].meals.length;
 // Einkaufsliste: exakte Summe aller Mengen der 7 Tage (gleicher Name + Einheit), keine Packungsgrößen
 const E_GRUPPEN = [['Fleisch & Fisch', /hähnchen|pute|rind|hack|lachs|thunfisch|fisch|schwein|garnele/i], ['Milchprodukte & Eier', /skyr|quark|milch|joghurt|käse|ei(er)?$|eier/i],
   ['Obst & Gemüse', /beere|banane|apfel|brokkoli|zucchini|paprika|gurke|tomate|zwiebel|bohne|kartoffel|salat|spinat|karotte|möhre|pilz|zitrone/i]];
+// Einkaufsliste nur mit Lebensmitteln, ohne Läden (Nic 04.12.2026): „Reis (Kaufland, roh)“ → „Reis (roh)“
+const E_LAEDEN = /\b(kaufland|lidl|aldi( süd| nord)?|rewe|edeka|netto|penny|norma|globus|rossmann|metro|marktkauf|tegut|famila|denn'?s|alnatura|amazon|myprotein|esn|more nutrition)\b/gi;
+export const eOhneLaden = (n) => String(n || '').replace(/\(([^)]*)\)/g, (_, inn) => { const r = inn.replace(E_LAEDEN, '').split(',').map((x) => x.trim()).filter(Boolean).join(', '); return r ? `(${r})` : ''; })
+  .replace(E_LAEDEN, '').replace(/\s{2,}/g, ' ').replace(/\s+([,)])/g, '$1').trim();
 function eEinkauf(pl) {
   const sum = new Map(), vorrat = new Set();
   for (const t of pl.tage) for (const m of t.meals) for (const z of m.z) {
-    if (z.m == null) { z.n.split(',').map((x) => x.trim()).filter(Boolean).forEach((x) => vorrat.add(x)); continue; }
-    const k = z.n + '|' + z.e, x = sum.get(k) || { n: z.n, e: z.e, m: 0 }; x.m += z.m; sum.set(k, x);
+    const n = eOhneLaden(z.n);
+    if (z.m == null) { n.split(',').map((x) => x.trim()).filter(Boolean).forEach((x) => vorrat.add(x)); continue; }
+    const k = n + '|' + z.e, x = sum.get(k) || { n, e: z.e, m: 0 }; x.m += z.m; sum.set(k, x);
   }
   const gr = [...E_GRUPPEN.map(([g]) => ({ g, items: [] })), { g: 'Sonstiges', items: [] }];
   for (const x of [...sum.values()].sort((a, b) => a.n.localeCompare(b.n, 'de'))) {
@@ -74,12 +79,12 @@ export function essen(D) {
     <div class="card-h"><h2>Mahlzeiten</h2><span class="meta">${ms.length - offen} / ${ms.length}</span></div>
     <div class="list">${ms.map((m) => `
       <div class="li${m.eaten || m.skipped ? ' done' : ''}"><span class="time">${m.time}</span>
-        <div class="body"><b>${esc(m.name)}</b><div class="muted">${m.skipped ? 'Ausgelassen' : `${esc(m.title)} · ${m.kcal} kcal${m.changed ? ' · geändert' : ''}`}</div>${m.skipped ? '' : `<div class="small" style="margin-top:2px">${esc(eMengenZeile(m))}</div>`}</div>
+        <div class="body"><b>${esc(m.name)}</b><div class="muted">${m.skipped ? 'Ausgelassen' : `${esc(eOhneLaden(m.title))} · ${m.kcal} kcal${m.changed ? ' · geändert' : ''}`}</div>${m.skipped ? '' : `<div class="small" style="margin-top:2px">${esc(eMengenZeile(m))}</div>`}</div>
         <button class="btn ghost small" data-h="mopt" data-no="${m.no}" aria-label="Mehr zu ${esc(m.name)}">${ic('dots', 20)}</button>
         <span class="check${m.eaten ? ' on' : ''}" role="checkbox" aria-checked="${!!m.eaten}" tabindex="0" aria-label="${esc(m.name)} gegessen" data-h="meal" data-no="${m.no}">${ICON.check}</span>
       </div>`).join('')}</div>
     <button class="btn block" data-h="pwoche" style="margin-top:10px">Ganze Woche ansehen</button>
-  </section>` : `<section class="card"><div class="empty"><b>Kein Essensplan aktiv</b>Du trackst frei. Einen Plan kannst du jederzeit unter „Pläne“ anlegen.</div></section>`}
+  </section>` : `<section class="card"><div class="empty"><b>Kein Essensplan aktiv</b>Du trackst frei. Einen Plan kannst du jederzeit oben unter „Neuer Plan“ anlegen, musst du aber nicht.</div></section>`}
 
   <section class="card">
     <div class="card-h"><h2>Eingetragen</h2><span class="meta">${D.food.length}</span></div>
@@ -161,7 +166,7 @@ export function essenAktion(el, D, render) {
     toast(m.eaten ? `${m.name} gegessen` : `${m.name} wieder offen`, () => Object.assign(m, before), render);
   }
   if (h === 'mopt') {
-    sheet(`<h2>${esc(m.name)}</h2><div class="muted small">${esc(m.title)} · ${m.kcal} kcal · P ${m.p} · C ${m.c} · F ${m.f}</div>
+    sheet(`<h2>${esc(m.name)}</h2><div class="muted small">${esc(eOhneLaden(m.title))} · ${m.kcal} kcal · P ${m.p} · C ${m.c} · F ${m.f}</div>
       <div class="list" style="margin-top:12px">
         <button class="btn block" data-h="manders" data-no="${m.no}">Anders gegessen (Menge ändern)</button>
         <button class="btn block" data-h="mersetzt" data-no="${m.no}">Ersetzt durch etwas anderes</button>
@@ -180,8 +185,8 @@ export function essenAktion(el, D, render) {
   }
   if (h === 'mersetzt') { const b = { ...m }; m.skipped = true; m.eaten = false; render(); toast(`${m.name} ersetzt`, () => Object.assign(m, b), render); return essenAktion({ dataset: { h: 'add', m: 'beschreibung' } }, D, render); }
   if (h === 'mrezept') {
-    sheet(`<h2>${esc(m.title)}</h2><div class="muted small">${m.kcal} kcal · P ${m.p} · C ${m.c} · F ${m.f}</div>
-      <h3>Zutaten</h3><div class="list">${m.z.map((z) => `<div class="li"><span class="tab" style="min-width:64px;font-weight:600">${eMenge(z)}</span><div class="body">${esc(z.n)}</div></div>`).join('')}</div>
+    sheet(`<h2>${esc(eOhneLaden(m.title))}</h2><div class="muted small">${m.kcal} kcal · P ${m.p} · C ${m.c} · F ${m.f}</div>
+      <h3>Zutaten</h3><div class="list">${m.z.map((z) => `<div class="li"><span class="tab" style="min-width:64px;font-weight:600">${eMenge(z)}</span><div class="body">${esc(eOhneLaden(z.n))}</div></div>`).join('')}</div>
       ${m.steps && m.steps.length ? `<h3>Zubereitung</h3><ol>${m.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
       <div class="btns" style="margin-top:18px"><button class="btn" data-close>Schließen</button></div>`);
   }
@@ -255,7 +260,7 @@ function ePrepHtml(pl) {
   pl.tage.forEach((t, d) => t.meals.filter((m) => m.zub === 'prep').forEach((m) => { const x = L.get(m.title) || { m, tage: [] }; x.tage.push(E_TAGE[d]); L.set(m.title, x); }));
   if (!L.size) return '';
   return `<div class="card" style="margin:10px 0 0;box-shadow:none;padding:10px 12px"><b>Meal Prep diese Woche</b>
-    ${[...L.values()].map((x) => `<div class="small" style="margin-top:6px"><b>${esc(x.m.title)}</b> · ${x.tage.length} Portionen (${x.tage.length === 7 ? 'Mo–So' : x.tage.join(', ')})<div class="muted">${x.m.z.filter((z) => z.m != null).map((z) => `${fmt(z.m * x.tage.length)} ${z.e} ${esc(z.n)}`).join(' · ')} gesamt</div></div>`).join('')}
+    ${[...L.values()].map((x) => `<div class="small" style="margin-top:6px"><b>${esc(eOhneLaden(x.m.title))}</b> · ${x.tage.length} Portionen (${x.tage.length === 7 ? 'Mo–So' : x.tage.join(', ')})<div class="muted">${x.m.z.filter((z) => z.m != null).map((z) => `${fmt(z.m * x.tage.length)} ${z.e} ${esc(eOhneLaden(z.n))}`).join(' · ')} gesamt</div></div>`).join('')}
     <div class="muted small" style="margin-top:6px">Einmal kochen, portionieren, einfrieren.</div></div>`;
 }
 
@@ -268,8 +273,8 @@ function eWocheZeigen(D, tag, keep) {
     <div class="muted small" style="margin:10px 0">${fmt(s)} kcal · Ziel ${fmt(pl.ziel.kcal)}</div>
     ${ms.map((m) => `<div class="card" style="margin:0 0 10px;box-shadow:none;padding:10px 12px">
       <div class="between"><b>${m.time} · ${esc(m.name)}</b><span class="muted small">${m.zub ? E_ZUB[m.zub] + ' · ' : ''}${m.kcal} kcal</span></div>
-      <div style="margin:2px 0 6px">${esc(m.title)}</div>
-      ${m.z.map((z) => `<div class="row small" style="gap:8px"><span class="tab" style="min-width:58px;font-weight:600">${eMenge(z)}</span><span>${esc(z.n)}</span></div>`).join('')}
+      <div style="margin:2px 0 6px">${esc(eOhneLaden(m.title))}</div>
+      ${m.z.map((z) => `<div class="row small" style="gap:8px"><span class="tab" style="min-width:58px;font-weight:600">${eMenge(z)}</span><span>${esc(eOhneLaden(z.n))}</span></div>`).join('')}
     </div>`).join('')}
     <div class="btns"><button class="btn" data-close>Schließen</button><button class="btn primary" data-h="einkauf">${ic('cart', 18)} Einkaufsliste</button></div>`, keep);
   document.querySelectorAll('[data-wt]').forEach((b) => (b.onclick = () => eWocheZeigen(D, +b.dataset.wt, true)));
@@ -494,8 +499,8 @@ function eTagSicht(n) {
       <div class="muted small tab" style="margin-top:6px">P ${s.p}/${n.ziel.p} · C ${s.c}/${n.ziel.c} · F ${s.f}/${n.ziel.f}</div></div>
     ${ms.map(({ sl, si, gi, m }) => `<div class="card" style="margin:0 0 10px;box-shadow:none;padding:10px 12px">
       <div class="between"><b>${sl.time} · ${esc(sl.name)}</b><span class="muted small">${E_ZUB[sl.zub]} · ${m.kcal} kcal</span></div>
-      <div style="margin:2px 0 6px">${esc(m.title) || '<span class="muted">noch leer</span>'}${sl.k > 1 ? ` <span class="badge">Gericht ${E_BU[gi]}</span>` : ''}</div>
-      ${m.z.filter((z) => z.n).map((z) => `<div class="row small" style="gap:8px"><span class="tab" style="min-width:58px;font-weight:600">${eMenge(z)}</span><span>${esc(z.n)}</span></div>`).join('')}
+      <div style="margin:2px 0 6px">${esc(eOhneLaden(m.title)) || '<span class="muted">noch leer</span>'}${sl.k > 1 ? ` <span class="badge">Gericht ${E_BU[gi]}</span>` : ''}</div>
+      ${m.z.filter((z) => z.n).map((z) => `<div class="row small" style="gap:8px"><span class="tab" style="min-width:58px;font-weight:600">${eMenge(z)}</span><span>${esc(eOhneLaden(z.n))}</span></div>`).join('')}
       <div class="between" style="margin-top:6px"><span class="muted small tab">P ${m.p} · C ${m.c} · F ${m.f}</span><button class="btn ghost small" data-edit="${si}.${gi}">${ic('pen', 14)} Bearbeiten</button></div>
     </div>`).join('')}`;
 }

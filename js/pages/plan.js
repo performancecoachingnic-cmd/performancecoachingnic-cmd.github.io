@@ -4,6 +4,8 @@
 // Speichern: sofort, mit Rückgängig. Löschen, Tauschen und Planwechsel fragen vorher nach.
 // Tauschen ändert nur die Tagesnummern: Verlauf und Sätze hängen am Tag selbst und bleiben heil.
 import { esc, fmt, toast, sheet, closeSheet, eh, zuAnz, vonAnz } from '../core.js';
+import { euSheet, euFinde } from '../eigene.js';
+import { bibTreffer } from './bibliothek.js';
 
 export const MUSKELN = { chest: 'Brust', 'upper-back': 'Oberer Rücken', 'lower-back': 'Unterer Rücken', deltoids: 'Schultern', biceps: 'Bizeps', triceps: 'Trizeps', forearm: 'Unterarme', trapezius: 'Trapez', neck: 'Nacken', abs: 'Bauch', obliques: 'Seitl. Bauch', quadriceps: 'Beine vorn', hamstring: 'Beine hinten', adductors: 'Adduktoren', gluteal: 'Gesäß', calves: 'Waden', tibialis: 'Schienbein' };
 const ANTEIL = [[1, 'direkt'], [0.5, 'stark'], [0.25, 'leicht']];
@@ -66,7 +68,8 @@ export function plan(D) {
     <button class="btn primary block" data-t="addDay">Ersten Tag anlegen</button></section>`;
   return `<button class="btn ghost small" data-t="pBack" style="align-self:flex-start;padding-left:0">‹ Training</button>
   <section class="card">
-    <div class="between"><div><span class="muted small">Aktiver Plan</span><div><b>${esc(D.plan.name)}</b></div></div><button class="btn small" data-t="plans">Wechseln</button></div>
+    <div class="field"><label for="pname">Aktiver Plan · Name</label><input id="pname" class="input" value="${esc(D.plan.name)}" data-tc="planName"></div>
+    <div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-t="plans" style="flex:1">Pläne (${1 + D.plan.others.length}) · wechseln, neu</button></div>
   </section>
   <div class="daytabs" role="tablist">${D.plan.days.map((x) => `<button class="${x.no === d.no ? 'on' : ''}" role="tab" aria-selected="${x.no === d.no}" data-t="pDay" data-no="${x.no}"><b>Tag ${x.no}</b><span>${esc(x.name)}</span><span>${x.rest_day ? '–' : saetze(x) + ' Sätze'}</span></button>`).join('')}<button data-t="addDay" aria-label="Tag hinzufügen" style="min-width:56px"><b>+</b><span>Tag</span></button></div>
   <section class="card" style="display:grid;gap:10px">
@@ -77,6 +80,7 @@ export function plan(D) {
   ${d.rest_day ? `<section class="card"><div class="empty" style="padding:12px"><b>Ruhetag</b>${d.ex.length ? `${d.ex.length} Übungen bleiben gespeichert, werden aber nicht trainiert.` : 'Keine Übungen nötig.'}</div></section>`
     : d.ex.map((e, i) => uebungEdit(D, d, e, i)).join('') + `<section class="card"><div class="card-h"><h2>Übung hinzufügen</h2></div>
       <div class="row"><input id="newEx" class="input" placeholder="Name der Übung" style="flex:1"><button class="btn primary" data-t="add">Hinzufügen</button></div>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-t="wahl" style="flex:1">Aus der Bibliothek</button><button class="btn" data-t="eigen" style="flex:1">+ Eigene Übung</button></div>
       <div class="muted small" style="margin-top:6px">Startet mit 3 × 8–12, ${eh() === 'lb' ? '5 lb' : '2,5 kg'} Steigerung, 2:00 Pause. Danach hier anpassen.</div></section>`}
   <section class="card"><div class="card-h"><h2>Sätze pro Muskel</h2><span class="meta">je Runde (${D.plan.days.length} Tage)</span></div>
     <div class="list">${muskelRunde(D).map(([k, o]) => `<div class="li" style="padding:8px 0"><div class="body"><b>${MUSKELN[k]}</b><div class="muted">Tag ${[...o.days].sort((a, b) => a - b).join(', ')}</div></div>
@@ -123,7 +127,14 @@ export function planAktion(el, D, render) {
     case 'add': {
       const n = document.getElementById('newEx').value.trim();
       if (!n) { toast('Bitte einen Namen eintragen'); document.getElementById('newEx').focus(); return; }
-      aendern(D, render, `${n} hinzugefügt`, () => { d.ex.push({ name: n, mus: {}, sets: 3, lo: 8, hi: 12, inc: eh() === 'lb' ? Math.round(vonAnz(5) * 1000) / 1000 : 2.5, rest: 120, last: null }); PUI.open = d.ex.length - 1; });
+      const eig = euFinde(D, n);
+      aendern(D, render, `${n} hinzugefügt`, () => { d.ex.push({ name: eig ? eig.name : n, mus: eig ? { ...eig.mus } : {}, sets: 3, lo: 8, hi: 12, inc: eh() === 'lb' ? Math.round(vonAnz(5) * 1000) / 1000 : 2.5, rest: 120, last: null }); PUI.open = d.ex.length - 1; });
+      break;
+    }
+    case 'eigen': {
+      const inp = document.getElementById('newEx');
+      euSheet(D, render, { name: inp ? inp.value.trim() : '', zumTag: true, fertig: (u) => aendern(D, render, `${u.name} → Tag ${d.no}`, () => {
+        d.ex.push({ name: u.name, mus: { ...u.mus }, sets: 3, lo: 8, hi: 12, inc: eh() === 'lb' ? Math.round(vonAnz(5) * 1000) / 1000 : 2.5, rest: 120, last: null }); PUI.open = d.ex.length - 1; }) });
       break;
     }
     case 'del':
@@ -156,20 +167,66 @@ export function planAktion(el, D, render) {
       document.getElementById('delDayJa').onclick = () => { closeSheet();
         aendern(D, render, `Tag ${d.no} gelöscht`, () => { D.plan.days = D.plan.days.filter((x) => x !== d); D.plan.days.forEach((x, k) => { x.no = k + 1; }); PUI.day = Math.max(1, Math.min(d.no, D.plan.days.length)); PUI.open = -1; }); };
       break;
-    case 'plans':
-      sheet(`<h2>Plan wechseln</h2><div class="muted small">Der gewählte Plan startet heute mit Tag 1. Gewichte und Verlauf bleiben je Übung erhalten.</div>
-        <div class="list" style="margin-top:8px"><div class="li"><span class="body"><b>${esc(D.plan.name)}</b><span class="muted" style="display:block">${D.plan.days.length} Tage</span></span><span class="badge accent">aktiv</span></div>
-        ${D.plan.others.map((p, k) => `<button class="li pick" data-pick="${k}"><span class="body"><b>${esc(p.name)}</b><span class="muted" style="display:block">${p.days.length} Tage</span></span><span class="btn small">Nutzen</span></button>`).join('')}</div>
-        <button class="btn block" data-close style="margin-top:10px">Abbrechen</button>`);
-      document.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => { const k = +b.dataset.pick; closeSheet();
-        aendern(D, render, `Plan: ${D.plan.others[k].name}`, () => { const n = D.plan.others.splice(k, 1)[0]; D.plan.others.unshift({ set: D.plan.set, name: D.plan.name, days: D.plan.days }); D.plan.set = n.set; D.plan.name = n.name; D.plan.days = n.days; D.plan.today = 1; D.plan.override = null; PUI.day = 1; PUI.open = -1; }); }; });
-      break;
+    case 'plans': planListe(D, render); break;
+    case 'wahl': uebWahl(D, render, d, document.getElementById('newEx') ? document.getElementById('newEx').value.trim() : ''); break;
   }
+}
+
+const neuUeb = (u) => ({ name: u.name, mus: { ...(u.mus || {}) }, sets: 3, lo: 8, hi: 12, inc: eh() === 'lb' ? Math.round(vonAnz(5) * 1000) / 1000 : 2.5, rest: 120, last: null });
+const tageTxt = (n) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
+const neuerSet = () => 'p' + Math.random().toString(36).slice(2, 7);
+// Kopie eines Plans: neue Tage und Übungen (ohne Server-Nummern), Verlauf bleibt am Original
+const planKopie = (days) => days.map((t) => ({ no: t.no, name: t.name, rest_day: !!t.rest_day, quad: !!t.quad, last: null, ex: t.ex.map((e) => { const x = structuredClone(e); delete x.id; x.last = null; return x; }) }));
+
+// Pläne: wechseln, neu (leer oder Kopie), löschen (Nic 04.12.2026: mehrere Pläne, komplett selbst bauen)
+function planListe(D, render) {
+  sheet(`<h2>Trainingspläne</h2><div class="muted small">Der gewählte Plan startet heute mit Tag 1. Gewichte und Verlauf bleiben je Übung erhalten.</div>
+    <div class="list" style="margin-top:8px"><div class="li"><span class="body"><b>${esc(D.plan.name)}</b><span class="muted" style="display:block">${tageTxt(D.plan.days.length)}</span></span><span class="badge accent">aktiv</span></div>
+    ${D.plan.others.map((p, k) => `<div class="li"><span class="body"><b>${esc(p.name)}</b><span class="muted" style="display:block">${tageTxt(p.days.length)}</span></span>
+      <button class="btn ghost small" data-plweg="${k}" style="color:var(--bad)" aria-label="${esc(p.name)} löschen">Löschen</button><button class="btn small" data-pick="${k}">Nutzen</button></div>`).join('')}</div>
+    <h3>Neuer Plan</h3>
+    <div class="field"><label for="plNeu">Name</label><input id="plNeu" class="input" placeholder="z. B. Oberkörper/Unterkörper"></div>
+    <div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" id="plLeer" style="flex:1">Leer anlegen</button><button class="btn" id="plKopie" style="flex:1">Aktuellen kopieren</button></div>
+    <button class="btn block" data-close style="margin-top:12px">Schließen</button>`);
+  const tausch = (P) => { D.plan.others.unshift({ set: D.plan.set, name: D.plan.name, days: D.plan.days }); D.plan.set = P.set; D.plan.name = P.name; D.plan.days = P.days; D.plan.today = 1; D.plan.override = null; PUI.day = 1; PUI.open = -1; };
+  document.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => { const k = +b.dataset.pick; closeSheet();
+    aendern(D, render, `Plan: ${D.plan.others[k].name}`, () => { tausch(D.plan.others.splice(k, 1)[0]); }); }; });
+  document.querySelectorAll('[data-plweg]').forEach((b) => { b.onclick = () => { const k = +b.dataset.plweg, p = D.plan.others[k];
+    sheet(`<h2>${esc(p.name)} löschen?</h2><div class="muted">${p.days.length} Tage mit ihren Übungen verschwinden. Deine bisherigen Trainings bleiben im Verlauf.</div>
+      <div class="btns" style="margin-top:14px"><button class="btn" id="plNein">Abbrechen</button><button class="btn primary" id="plJa" style="background:var(--bad);border-color:var(--bad)">Löschen</button></div>`);
+    document.getElementById('plNein').onclick = () => planListe(D, render);
+    document.getElementById('plJa').onclick = () => { closeSheet(); aendern(D, render, `${p.name} gelöscht`, () => { D.plan.others.splice(k, 1); }); }; }; });
+  const anlegen = (kopie) => {
+    const n = document.getElementById('plNeu').value.trim() || (kopie ? `${D.plan.name} (Kopie)` : `Plan ${D.plan.others.length + 2}`);
+    closeSheet();
+    aendern(D, render, `${n} angelegt`, () => { tausch({ set: neuerSet(), name: n, days: kopie ? planKopie(D.plan.days) : [{ no: 1, name: 'Tag 1', last: null, ex: [] }] }); });
+  };
+  document.getElementById('plLeer').onclick = () => anlegen(false);
+  document.getElementById('plKopie').onclick = () => anlegen(true);
+}
+
+// Übung aus der Bibliothek (inkl. eigener) wählen und zum Tag hinzufügen
+function uebWahl(D, render, d, q) {
+  const liste = (txt) => { const T = bibTreffer(D, txt, 30); return T.length ? T.map((u, k) => `<button class="li pick" data-uw="${k}"><div class="body"><b>${esc(u.name)}</b>${u.eigen ? ' <span class="tag small" style="color:var(--accent)">Eigene</span>' : ''}<div class="muted">${esc(u.geraet)} · ${u.txt}</div></div><span class="btn small">+</span></button>`).join('')
+    : '<div class="empty"><b>Nichts gefunden</b>Anderes Wort oder eigene Übung erstellen.</div>'; };
+  sheet(`<h2>Übung wählen</h2><div class="muted small">Tag ${d.no}: ${esc(d.name)} · startet mit 3 × 8–12</div>
+    <input id="uwQ" class="input" type="search" placeholder="Suchen: z. B. Rudern, Bizeps, Kabel …" value="${esc(q)}" autocomplete="off" style="margin-top:10px">
+    <div class="list" id="uwL" style="margin-top:6px">${liste(q)}</div>
+    <button class="btn block" data-close style="margin-top:12px">Fertig</button>`);
+  const bind = () => document.querySelectorAll('[data-uw]').forEach((b) => { b.onclick = () => {
+    const u = bibTreffer(D, document.getElementById('uwQ').value, 30)[+b.dataset.uw];
+    if (d.ex.some((x) => x.name === u.name)) return toast(`${u.name} ist schon in Tag ${d.no}`);
+    d.ex.push(neuUeb(u)); render(); toast(`${u.name} → Tag ${d.no}`, () => { d.ex.splice(d.ex.findIndex((x) => x.name === u.name), 1); }, render);
+    b.disabled = true; b.style.opacity = '.5';
+  }; });
+  const inp = document.getElementById('uwQ'); inp.oninput = () => { document.getElementById('uwL').innerHTML = liste(inp.value); bind(); };
+  bind();
 }
 
 // Texteingaben (beim Verlassen des Feldes)
 export function planAenderung(el, D, render) {
   const d = tagDaten(D), v = el.value.trim(), i = +el.dataset.i, f = el.dataset.tc;
+  if (f === 'planName') { if (!v || v === D.plan.name) return render(); aendern(D, render, `Plan heißt jetzt ${v}`, () => { D.plan.name = v; }); }
   if (f === 'dayName') { if (!v || v === d.name) return render(); aendern(D, render, `Tag ${d.no} heißt jetzt ${v}`, () => { d.name = v; }); }
   if (f === 'name') { const e = d.ex[i]; if (!v || v === e.name) return render(); const alt = e.name; aendern(D, render, `${alt} heißt jetzt ${v}`, () => { e.name = v; if (D.notes[alt]) { D.notes[v] = D.notes[alt]; delete D.notes[alt]; } }); }
   if (f === 'hint') { const e = d.ex[i]; if (v === (e.hint || '')) return; aendern(D, render, 'Hinweis gespeichert', () => { e.hint = v; }); }

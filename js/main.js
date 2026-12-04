@@ -5,8 +5,9 @@ import { leer, datenStart, datenMerken, datenLoeschenLokal } from './daten.js';
 import { heute, heuteKopf, heuteAktion } from './pages/heute.js';
 import { essen, essenKopf, essenAktion } from './pages/essen.js';
 import { training, trainingKopf, trainingAktion, trainingAenderung } from './pages/training.js';
-import { mehr, mehrKopf, mehrAktion, mehrNach, mehrAenderung, themaSetzen, mehrSeite } from './pages/mehr.js';
-import { tourStart, tourGesehen } from './pages/tour.js';
+import { mehr, mehrKopf, mehrAktion, mehrNach, mehrAenderung, themaSetzen, mehrSeite, mehrAktuell } from './pages/mehr.js';
+import { tourStart, tourGesehen, tourLaeuft, tourBereiche } from './pages/tour.js';
+import { PUI } from './pages/plan.js';
 import { angemeldet, loginView, loginNach, loginAktion } from './pages/login.js';
 import { fortschritt, fortschrittKopf, fortschrittAktion, fortschrittNach } from './pages/fortschritt.js';
 
@@ -36,6 +37,7 @@ function render() {
   document.getElementById('main').innerHTML = s.view(D);
   if (s.nach) s.nach(D, render);
   if (echt()) datenMerken(D);
+  bereichTour();
   document.getElementById('nav').innerHTML = [['heute', 'Heute'], ['training', 'Training'], ['essen', 'Essen'], ['mehr', 'Mehr']]
     .map(([id, l]) => `<button class="${tab === id || (id === 'mehr' && tab === 'fortschritt') ? 'on' : ''}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${ICON[id]}<span>${l}</span></button>`).join('');
 }
@@ -43,6 +45,16 @@ const go = (t) => { tab = t; if (t === 'mehr') mehrSeite(null); render(); window
 // Tour (nach erster Anmeldung oder aus den Einstellungen); am Ende auf Wunsch direkt zu „Ziele und Rechner“
 const tour = () => tourStart(go, (ziele) => { if (ziele) { go('mehr'); mehrSeite('ziele'); render(); } else go('heute'); });
 window.ironlogTour = tour;
+// Mini-Tour je Bereich beim ersten Öffnen (Nic 04.12.2026), erst nach der Start-Tour
+const bereichJetzt = () => (tab === 'mehr' ? (mehrAktuell() || 'mehr') : tab === 'training' && PUI.on ? 'plan' : tab);
+let tourT = null;
+function bereichTour() {
+  if (!angemeldet() || tourLaeuft() || !tourGesehen()) return;
+  const b = bereichJetzt();
+  if (!tourBereiche.includes(b) || tourGesehen(b)) return;
+  clearTimeout(tourT);   // nur der zuletzt geöffnete Bereich zählt
+  tourT = setTimeout(() => { if (bereichJetzt() === b && !tourLaeuft() && !tourGesehen(b)) tourStart(go, () => {}, b); }, 350);
+}
 
 document.addEventListener('click', (ev) => {
   const l = ev.target.closest('[data-l]'); if (l && !angemeldet()) return loginAktion(l, (neu) => { go('heute'); if (neu || !tourGesehen()) tour(); }, render);

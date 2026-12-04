@@ -8,11 +8,14 @@ import { bibliothek, bibliothekNach, bibliothekAktion } from './bibliothek.js';
 import { coach, coachAktion } from './coach.js';
 import { wochencheck, wochencheckNach, wochencheckAktion, wcSichtbar, wcDieseWoche } from '../wochencheck.js';
 import { fotoNach } from '../fotos.js';
+import { dsFaellig } from '../daten_supps.js';
 import { abmelden } from './login.js';
+import { tourZuruecksetzen } from './tour.js';
 import { nachtragen, nachtragenAktion, nachtragenAenderung } from './nachtragen.js';
 
 let mSeite = null;   // offene Unterseite
 export const mehrSeite = (id) => { mSeite = id; mZ = null; };
+export const mehrAktuell = () => mSeite;
 
 // Rang nach Einheiten gesamt
 const M_RAENGE = [[0, 'Eisen'], [50, 'Stahl'], [150, 'Titan'], [300, 'Carbon']];
@@ -90,13 +93,13 @@ function mSupps(D) {
   if (!L.length) return `<section class="card"><div class="empty"><b>Noch keine Supplements</b>Trag ein, was du regelmäßig nimmst, und hak es jeden Tag ab.<br><button class="btn primary" data-h="msneu">${ic('plus', 16)} Supplement</button></div></section>`;
   const F = L.filter((x) => x.faellig !== false), nicht = L.filter((x) => x.faellig === false), offen = F.filter((x) => !x.heute).length;
   const gruppen = M_ZEITEN.map((z) => [z, F.filter((x) => x.zeit === z)]).filter((g) => g[1].length);
-  const wtTxt = (x) => (x.tage && x.tage.length < 7 ? x.tage.map((w) => M_WT[w % 7]).join(', ') : '');
+  const wtTxt = mRhythmusTxt;
   return `<section class="card">
     <div class="card-h"><h2>Heute</h2><span class="meta">${offen ? `${offen} offen` : 'alles genommen'}</span></div>
     ${gruppen.map(([z, X]) => `<div class="small muted" style="margin:10px 0 2px">${z[0].toUpperCase() + z.slice(1)}</div>
     <div class="list">${X.map((x) => `<div class="li${x.heute ? ' done' : ''}">
       <span class="check${x.heute ? ' on' : ''}" role="checkbox" aria-checked="${x.heute}" tabindex="0" aria-label="${esc(x.name)} genommen" data-h="mshak" data-id="${x.id}">${ic('check')}</span>
-      <div class="body"><b>${esc(x.name)}</b> <span class="muted">${esc(x.menge)}</span></div>
+      <div class="body"><b>${esc(x.name)}</b> <span class="muted">${esc(x.menge)}${mRhythmusTxt(x) ? ` · ${mRhythmusTxt(x)}` : ''}</span></div>
       <button class="btn ghost small" data-h="msedit" data-id="${x.id}" aria-label="${esc(x.name)} bearbeiten">${ic('pen', 16)}</button></div>`).join('')}</div>`).join('')}
     ${nicht.length ? `<details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Heute nicht dran (${nicht.length})</summary><div class="list">${nicht.map((x) => `<div class="li"><div class="body"><b>${esc(x.name)}</b> <span class="muted">${esc(x.menge)}${wtTxt(x) ? ` · ${wtTxt(x)}` : ''}</span></div>
       <button class="btn ghost small" data-h="msedit" data-id="${x.id}" aria-label="${esc(x.name)} bearbeiten">${ic('pen', 16)}</button></div>`).join('')}</div></details>` : ''}
@@ -113,14 +116,30 @@ function mSupps(D) {
   </section>
   <button class="btn block" data-h="msneu">${ic('plus', 16)} Supplement hinzufügen</button>`;
 }
+// Rhythmus als Text: „Mo, Mi, Fr“, „alle 3 Tage“ oder leer (täglich)
+const mRhythmusTxt = (x) => (x.alle > 1 ? `alle ${x.alle} Tage` : x.tage && x.tage.length < 7 ? x.tage.map((w) => M_WT[w % 7]).join(', ') : '');
+const mHeute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+let MS = null;   // Entwurf Rhythmus im offenen Blatt
+const mRhLesen = () => { const a = document.getElementById('ms_alle'), k = document.getElementById('ms_anker'); if (a) MS.alle = +a.value || 2; if (k && k.value) MS.anker = k.value; };
+function mRhythmus() {
+  const an = (on) => (on ? 'background:var(--accent);color:var(--accent-text);border-color:var(--accent)' : '');
+  return `<div class="seg" style="margin-top:4px">${[['wt', 'Wochentage'], ['alle', 'Alle X Tage']].map(([k, l]) => `<button class="${MS.art === k ? 'on' : ''}" data-h="msrart" data-k="${k}">${l}</button>`).join('')}</div>
+    ${MS.art === 'wt' ? `<div class="row" style="gap:5px;margin-top:10px;flex-wrap:wrap">${[1, 2, 3, 4, 5, 6, 7].map((w) => `<button class="chip${MS.tage.includes(w) ? ' on' : ''}" data-h="mswt" data-w="${w}" aria-pressed="${MS.tage.includes(w)}" style="min-width:40px;justify-content:center;${an(MS.tage.includes(w))}">${M_WT[w % 7]}</button>`).join('')}</div>
+      <div class="small muted" style="margin-top:6px">${MS.tage.length === 7 ? 'Jeden Tag' : MS.tage.length ? `${MS.tage.length}× pro Woche` : 'Mindestens einen Tag wählen'}</div>`
+    : `<div class="row" style="gap:8px;margin-top:10px;align-items:center"><span>Alle</span><input id="ms_alle" class="input" type="number" inputmode="numeric" min="2" max="60" value="${MS.alle}" style="width:76px" aria-label="Abstand in Tagen"><span>Tage, ab</span>
+      <input id="ms_anker" class="input" type="date" value="${MS.anker}" style="flex:1;min-width:0" aria-label="Starttag"></div>
+      <div class="small muted" style="margin-top:6px">Am Starttag zum ersten Mal, dann immer nach dieser Anzahl Tage.</div>`}`;
+}
 function mSuppSheet(D, x, loeschen) {
   const neu = !x; x = x || { name: '', menge: '', zeit: 'morgens' };
+  if (!loeschen) MS = { art: x.alle > 1 ? 'alle' : 'wt', tage: [...(x.tage || [1, 2, 3, 4, 5, 6, 7])], alle: x.alle > 1 ? x.alle : 2, anker: x.anker || mHeute() };
   if (loeschen) return sheet(`<h2>${esc(x.name)} löschen?</h2><div class="muted small">Der Eintrag verschwindet aus der Liste. Was du bisher genommen hast, bleibt gespeichert.</div>
     <div class="btns" style="margin-top:14px"><button class="btn" data-h="msedit" data-id="${x.id}">Abbrechen</button><button class="btn primary" data-h="msdelja" data-id="${x.id}" style="background:var(--bad);border-color:var(--bad)">Löschen</button></div>`);
   sheet(`<h2>${neu ? 'Supplement hinzufügen' : 'Supplement ändern'}</h2>
     <div class="field" style="margin-top:12px"><label for="ms_n">Name</label><input id="ms_n" class="input" value="${esc(x.name)}" placeholder="z. B. Kreatin"></div>
     <div class="field" style="margin-top:10px"><label for="ms_m">Menge</label><input id="ms_m" class="input" value="${esc(x.menge)}" placeholder="z. B. 5 g oder 2 Kapseln"></div>
     <div class="field" style="margin-top:10px"><label>Wann</label><div class="row" style="gap:6px;flex-wrap:wrap">${M_ZEITEN.map((z) => `<button class="chip${z === x.zeit ? ' on' : ''}" data-h="mszeit" data-z="${z}" style="${z === x.zeit ? 'background:var(--accent);color:var(--accent-text);border-color:var(--accent)' : ''}">${z}</button>`).join('')}</div></div>
+    <div class="field" style="margin-top:12px"><label>Wie oft</label><div id="msRh">${mRhythmus()}</div></div>
     <div class="btns" style="margin-top:16px">${neu ? '<button class="btn" data-close>Abbrechen</button>' : `<button class="btn" data-h="msdel" data-id="${x.id}" style="color:var(--bad)">Löschen</button>`}<button class="btn primary" data-h="mssave" data-id="${x.id || ''}">Speichern</button></div>`);
 }
 
@@ -173,6 +192,7 @@ function mEinst(D) {
     <div class="card-h"><h2>Konto</h2></div>
     <div class="li" style="gap:10px"><div class="body"><b>${esc(mail || 'Angemeldet')}</b><div class="muted">Anmeldung per E-Mail-Code</div></div><button class="btn small" data-h="meabmelden">Abmelden</button></div>
     <div class="li" style="gap:10px"><div class="body"><b>Tour</b><div class="muted">Die App noch mal erklärt bekommen</div></div><button class="btn small" data-h="metour">Tour ansehen</button></div>
+    <div class="li" style="gap:10px"><div class="body"><b>Erklärungen je Bereich</b><div class="muted">Beim nächsten Öffnen erklärt sich jeder Bereich wieder</div></div><button class="btn small" data-h="metourreset">Wieder zeigen</button></div>
   </section>
   <section class="card">
     <div class="card-h"><h2>Profil</h2><span class="meta">für den Rechner</span></div>
@@ -289,11 +309,23 @@ export function mehrAktion(el, D, render, go) {
   if (h === 'msedit') mSuppSheet(D, finde());
   if (h === 'mszeit') el.parentNode.querySelectorAll('.chip').forEach((c) => { const on = c === el; c.classList.toggle('on', on); c.style.cssText = on ? 'background:var(--accent);color:var(--accent-text);border-color:var(--accent)' : ''; });
   if (h === 'mssave') {
-    const n = document.getElementById('ms_n').value.trim(), m = document.getElementById('ms_m').value.trim(), z = (document.querySelector('.sheet .chip.on') || {}).dataset?.z || 'morgens';
+    const n = document.getElementById('ms_n').value.trim(), m = document.getElementById('ms_m').value.trim(), z = (document.querySelector('.sheet [data-h=mszeit].on') || {}).dataset?.z || 'morgens';
     if (!n) { document.getElementById('ms_n').focus(); return; }
-    const x = finde();
-    if (x) Object.assign(x, { name: n, menge: m, zeit: z }); else L.push({ id: Date.now(), name: n, menge: m, zeit: z, heute: false, woche: [], faellig: true });
+    mRhLesen();
+    if (MS.art === 'wt' && !MS.tage.length) { toast('Mindestens einen Wochentag wählen'); return; }
+    const rh = MS.art === 'alle' ? { tage: [1, 2, 3, 4, 5, 6, 7], alle: Math.max(2, Math.min(60, MS.alle || 2)), anker: MS.anker || mHeute() } : { tage: [...MS.tage].sort(), alle: null, anker: null };
+    const x = finde(), ziel = x || { id: Date.now(), heute: false, woche: [] };
+    Object.assign(ziel, { name: n, menge: m, zeit: z }, rh);
+    ziel.faellig = dsFaellig(ziel, mHeute());
+    ziel.woche = [6, 5, 4, 3, 2, 1].map((v, i) => { const d = new Date(); d.setDate(d.getDate() - v); const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return dsFaellig(ziel, iso) ? ((ziel.woche || [])[i] || 0) : null; });
+    if (!x) L.push(ziel);
     closeSheet(); render(); toast(x ? 'Gespeichert' : `${n} hinzugefügt`);
+  }
+  if (h === 'msrart' || h === 'mswt') {
+    mRhLesen();
+    if (h === 'msrart') MS.art = el.dataset.k;
+    else { const w = +el.dataset.w; MS.tage = MS.tage.includes(w) ? MS.tage.filter((t) => t !== w) : [...MS.tage, w]; }
+    document.getElementById('msRh').innerHTML = mRhythmus();
   }
   if (h === 'msdel') mSuppSheet(D, finde(), true);
   if (h === 'msdelja') { const i = L.findIndex((x) => String(x.id) === el.dataset.id), alt = L[i]; L.splice(i, 1); closeSheet(); render(); toast(`${alt.name} gelöscht`, () => L.splice(i, 0, alt), render); }
@@ -312,6 +344,7 @@ export function mehrAktion(el, D, render, go) {
   if (h === 'methema') { try { localStorage.setItem('ironlog_theme', el.dataset.k); } catch (e) { /* kein Speicher */ } themaSetzen(el.dataset.k); render(); }
   if (h === 'meinstall' && window.ironlogInstall) { const e = window.ironlogInstall; e.prompt(); e.userChoice.then((r) => { if (r.outcome === 'accepted') { window.ironlogInstall = null; render(); toast('Iron Log installiert'); } }); }
   if (h === 'metour' && window.ironlogTour) window.ironlogTour();
+  if (h === 'metourreset') { tourZuruecksetzen(); try { localStorage.setItem('ironlog_tour', '1'); } catch (e) { /* kein Speicher */ } toast('Jeder Bereich erklärt sich beim nächsten Öffnen wieder'); }
   if (h === 'meabmelden') sheet(`<h2>Abmelden?</h2><div class="muted">Auf diesem Gerät wirst du abgemeldet. Deine Daten bleiben im Konto, mit deiner E-Mail kommst du jederzeit wieder rein.</div>
     <div class="btns" style="margin-top:14px"><button class="btn" data-close>Abbrechen</button><button class="btn primary" data-h="meabmeldenja">Abmelden</button></div>`);
   if (h === 'meabmeldenja') { closeSheet(); abmelden(); location.reload(); }

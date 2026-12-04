@@ -3,7 +3,7 @@
 import { ICON } from '../icons.js';
 import { esc, fmt, ic, toast, sheet, closeSheet, bar, eh, zuAnz, vonAnz } from '../core.js';
 import { trainingHeute, trainingOeffnen } from './training.js';
-import { tagesSumme, eZiel, essenAktion } from './essen.js';
+import { tagesSumme, eZiel, essenAktion, eOhneLaden } from './essen.js';
 import { FO_POSEN, foDieseWoche, foTagHeute } from '../fotos.js';
 import { wcSichtbar, wcDieseWoche, wcTagHeute } from '../wochencheck.js';
 import { suppTermine, mehrSeite } from './mehr.js';
@@ -25,7 +25,7 @@ export function heuteKopf(D) {
 function eintraege(D) {
   const list = [
     { t: D.settings.weigh_time, kind: 'weigh', name: 'Wiegen', info: D.weight.today ? `${fmt(zuAnz(D.weight.today), 1)} ${eh()}` : 'Morgengewicht eintragen', done: !!D.weight.today },
-    ...D.meals.map((m) => ({ t: m.time, kind: 'meal', no: m.no, name: m.name, info: `${esc(m.title)} · ${m.kcal} kcal`, done: m.eaten })),
+    ...D.meals.map((m) => ({ t: m.time, kind: 'meal', no: m.no, name: m.name, info: `${esc(eOhneLaden(m.title))} · ${m.kcal} kcal`, done: m.eaten })),
   ];
   const tr = trainingHeute(D);
   if (tr) list.push({ t: tr.time, kind: 'training', name: `Training · Tag ${tr.day_no}`, info: `${esc(tr.name)} · ${tr.exercises} Übungen`, done: tr.done });
@@ -57,7 +57,7 @@ function alsNaechstes(D, x) {
     <button class="btn primary block" data-h="supp" data-z="${esc(x.z)}" style="margin-top:12px">Genommen</button></section>`;
   const nm = D.meals.find((m) => m.no === x.no);
   return `<section class="card key">${kopf}
-    <b>${esc(nm.name)}</b><div class="muted small">${esc(nm.title)}</div>
+    <b>${esc(nm.name)}</b><div class="muted small">${esc(eOhneLaden(nm.title))}</div>
     <div class="grid3" style="grid-template-columns:repeat(4,1fr);margin:12px 0">
       <div class="kpi"><span class="lbl">kcal</span><span class="num">${nm.kcal}</span></div>
       <div class="kpi"><span class="lbl">Protein</span><span class="num">${nm.p}<small>g</small></span></div>
