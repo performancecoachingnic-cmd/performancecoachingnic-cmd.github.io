@@ -18,7 +18,7 @@ export function coachKontext(D) {
   const kraft = Object.entries(V.kraft).slice(0, 8).map(([n, r]) => `${n} ${r[0]}→${r[r.length - 1]}`).join(', ');
   return [
     `Profil: ${P.sex === 'w' ? 'Frau' : 'Mann'}, ${P.alter} J., ${P.cm} cm, Ziel ${P.ziel === 'auf' ? 'Aufbau' : P.ziel === 'halten' ? 'Halten' : 'Fett verlieren'}, Tempo ${P.tempo}`,
-    `Tagesziel: ${S.kcal} kcal, P ${S.p} g, C ${S.c} g, F ${S.f} g, Wasser ${S.water_goal_ml} ml`,
+    `Tagesziel: ${S.kcal} kcal, P ${S.p} g, KH ${S.c} g, F ${S.f} g, Wasser ${S.water_goal_ml} ml`,
     `Gewicht (kg): Schnitt 7 Tage ${jetzt.toFixed(1)}, vor 4 Wochen ${vor4.toFixed(1)}, ${V.start ? `Start ${V.start.kg} am ${V.start.datum}` : 'noch keine Startwerte'}`,
     `Essen Schnitt 7 Tage: ${Math.round(cSchnitt(E.map((x) => x.kcal)))} kcal, Protein ${Math.round(cSchnitt(E.map((x) => x.p)))} g`,
     `Training je Woche (Einheiten, Sätze), letzte 4: ${V.training.slice(-4).map((t) => `${t[0]}/${t[1]}`).join(', ')}; insgesamt ${D.einheitenGesamt || 0} Einheiten`,
@@ -35,7 +35,7 @@ function cBeispiel(D, frage) {
   let text = `Du verlierst gerade ${fmt(zuAnz(proWo), 1)} ${eh()} pro Woche (${fmt(proz, 1)} %). ${proz < 0.5 ? 'Das ist zu langsam.' : proz > 1 ? 'Das ist schnell, achte auf Kraft und Hunger.' : 'Das passt.'} Im Schnitt isst du ${fmt(E)} kcal bei ${fmt(D.settings.kcal)} kcal Ziel.`;
   let vorschlag = null;
   if (/kalorie|kcal|stagn|abnehm|langsam|plateau/i.test(frage) && proz < 0.7) {
-    const neu = D.settings.kcal - 150; text += ` Ich würde 150 kcal weniger nehmen, nur aus den Carbs.`;
+    const neu = D.settings.kcal - 150; text += ` Ich würde 150 kcal weniger nehmen, nur aus den Kohlenhydraten.`;
     vorschlag = { art: 'ziele', titel: `Tagesziel ${fmt(neu)} kcal`, kcal: neu, p: D.settings.p, c: Math.max(0, D.settings.c - 38), f: D.settings.f };
   } else if (/wasser|trinken|hunger/i.test(frage)) {
     text += ' Gegen Hunger zuerst mehr Wasser und Gemüse, nicht mehr Kalorien.';
@@ -55,14 +55,14 @@ const C_FRAGEN = ['Warum geht mein Gewicht nicht runter?', 'Wie viel Protein feh
 
 export function coachKopf() {
   return { html: `<div class="c-kopf"><button class="c-zurueck" data-h="mzurueck" aria-label="Zurück zu Mehr">‹</button>
-    <span class="c-bild">${ic('funke', 20)}</span><div><b>KI-Coach</b><small>${cWartet ? 'schreibt …' : 'online · kennt deine Zahlen'}</small></div></div>` };
+    <span class="c-bild">${ic('chat', 20)}</span><div><b>KI-Coach</b><small>${cWartet ? 'schreibt …' : 'kennt deine Zahlen'}</small></div></div>` };
 }
 
 export function coach(D) {
   const L = cLaden();
   return `<div class="c-chat" id="cChat">
     ${L.length ? '<button class="c-leer" data-h="cleer">Verlauf löschen</button>' : ''}
-    <div class="c-zeile"><div class="c-blase">Hi! Ich kenne deine Ziele, dein Gewicht, dein Training und dein Essen. Frag mich einfach. Ich ändere nichts ohne dein „Übernehmen“.</div></div>
+    <div class="c-zeile"><div class="c-blase">Frag mich alles zu Training und Essen. Ich kenne deine Zahlen und ändere nichts ohne dein Okay.</div></div>
     ${L.length ? '' : `<div class="c-fragen">${C_FRAGEN.map((f) => `<button class="chip" data-h="cfrage" data-t="${esc(f)}">${esc(f)}</button>`).join('')}</div>`}
     ${L.map(cBlase).join('')}
     ${cWartet ? '<div class="c-zeile"><div class="c-blase c-tippt"><i></i><i></i><i></i></div></div>' : ''}

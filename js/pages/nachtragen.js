@@ -28,7 +28,6 @@ export function nachtragen(D) {
   </section>
   <section class="card">
     <div class="card-h"><h2>${nTxt(nVor, true)}</h2></div>
-    <div class="small muted" style="margin:-4px 0 6px">Antippen, was du ergänzen oder ändern willst.</div>
     <div class="list">
       ${nWert('Gewicht', g ? `${fmt(zuAnz(g.kg), 1)} ${eh()}` : '–', 'nkgblatt', !g)}
       ${nWert('Essen', e && e.kcal ? `${fmt(e.kcal)} kcal` : '–', 'nessblatt', !(e && e.kcal))}
@@ -43,9 +42,9 @@ const nBlattKg = (D) => { const g = nGewicht(D, nVor); sheet(`<h2>Gewicht</h2><d
 const nBlattWasser = (D) => { const T = nTag(D, nVor); sheet(`<h2>Wasser</h2><div class="muted small">${nTxt(nVor, true)}</div>
   <div class="row" style="gap:8px;margin-top:12px"><input id="n_wasser" class="input" inputmode="decimal" placeholder="Liter" value="${T.wasser ? fmt(T.wasser / 1000, 2) : ''}" style="flex:1"><button class="btn primary" data-h="nwasser" style="flex:1">Speichern</button></div>`); };
 const nBlattEssen = (D) => { const T = nTag(D, nVor), e = nEssen(D, nVor); sheet(`<h2>Essen</h2><div class="muted small">${nTxt(nVor, true)}${e && e.kcal ? ` · ${fmt(e.kcal)} kcal · ${e.p} g Protein` : ''}</div>
-  ${T.essen.length ? `<div class="list" style="margin-top:8px">${T.essen.map((x, i) => `<div class="li"><div class="body"><b>${esc(x.name)}</b><div class="muted">${fmt(x.kcal)} kcal · P ${x.p} · C ${x.c} · F ${x.f}</div></div><button class="btn ghost small" data-h="nessdel" data-i="${i}" aria-label="${esc(x.name)} löschen">${ic('x', 16)}</button></div>`).join('')}</div>` : ''}
+  ${T.essen.length ? `<div class="list" style="margin-top:8px">${T.essen.map((x, i) => `<div class="li"><div class="body"><b>${esc(x.name)}</b><div class="muted">${fmt(x.kcal)} kcal · P ${x.p} · KH ${x.c} · F ${x.f}</div></div><button class="btn ghost small" data-h="nessdel" data-i="${i}" aria-label="${esc(x.name)} löschen">${ic('x', 16)}</button></div>`).join('')}</div>` : ''}
   <div class="field" style="margin-top:12px"><label for="ne_n">Was?</label><input id="ne_n" class="input" placeholder="z. B. Pizza Margherita"></div>
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px">${[['kcal', 'kcal'], ['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fett']].map(([k, l]) => `<div class="field"><label for="ne_${k}">${l}</label><input id="ne_${k}" class="input" inputmode="numeric"></div>`).join('')}</div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px">${[['kcal', 'kcal'], ['p', 'Protein'], ['c', 'Kohlenhydrate'], ['f', 'Fett']].map(([k, l]) => `<div class="field"><label for="ne_${k}">${l}</label><input id="ne_${k}" class="input" inputmode="numeric"></div>`).join('')}</div>
   <div class="btns" style="margin-top:16px"><button class="btn" data-close>Fertig</button><button class="btn primary" data-h="nesssave">Hinzufügen</button></div>`); };
 const nBlattTraining = (D) => { const T = nTag(D, nVor); sheet(`<h2>${esc(T.training.name)}</h2><div class="muted small">${nTxt(nVor, true)} · ${T.training.saetze} Sätze</div>
   <div class="small" style="margin-top:8px">${T.training.uebungen.map((u) => esc(u)).join(' · ')}</div>

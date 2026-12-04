@@ -184,11 +184,10 @@ function fsMuskelSaetze(D) {
 
 // ---------- 3D-Muskel-Studio (Vorlage „IronLog Muskel-Studio“, Nic 04.12.2026) ----------
 // Gezählt wie in der Vorlage: direkter Satz = 1, starke Mithilfe = 0,5, geringe Mithilfe = 0,25.
-const K3_PAL = { Blutrot: ['#ffb096', '#e5342a', '#6e070c'], Ozean: ['#a8e0ff', '#1e84e6', '#0a2870'], Gift: ['#d9ff9a', '#4cc417', '#0d480d'], Violett: ['#e5c8ff', '#8f3ffc', '#31096e'],
-  Feuer: ['#fff09a', '#ff7a00', '#9a1500'], Gold: ['#fff4c2', '#e0a820', '#6b4400'], Neon: ['#00ffd5', '#7a5cff', '#ff00aa'], Ampel: ['#35c759', '#ffcc00', '#ff3b30'] };
+const K3_PAL = { Blutrot: ['#ffb096', '#e5342a', '#6e070c'] };
 const K3_TAGNAME = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 let fsK3 = { E: [], tage: [] }, fsK3Tag = '', fsK3Sel = null, fsK3Teil = null, fsK3Tab = 'm';
-let fsK3Pal = (() => { try { return localStorage.getItem('ironlog_k3pal') || 'Blutrot'; } catch (e) { return 'Blutrot'; } })();
+const fsK3Pal = 'Blutrot';   // fest (Nic 04.12.2026), keine Farbwahl mehr
 const k3Fak = (e, m) => { const a = (e.mus || {})[m] || 0; return a >= 1 ? 1 : a >= 0.5 ? 0.5 : a > 0 ? 0.25 : 0; };
 const k3Iso = (vor) => { const d = new Date(); d.setDate(d.getDate() - vor); return fsIso(d); };
 // Einträge der letzten 7 Tage: { tag, name, mus, s (Sätze) }
@@ -259,8 +258,6 @@ export function muskelStudio(D) {
     <div class="k3-info" id="k3info"></div>
     <div class="k3-tabs" id="k3tabs"><button data-k3t="m">Muskeln</button><button data-k3t="u">Übungen</button></div>
     <div id="k3liste"></div>
-    <details class="k3-dd"><summary>So wird gezählt</summary><div class="k3-sub" style="padding:4px 2px 8px">Direkter Satz = 1. Starke Mithilfe = 0,5. Geringe Mithilfe = 0,25. Ein Satz Bankdrücken zählt also 1 für die Brust und je 0,5 für Trizeps und Schulter (nach Pelland et al. 2024: indirekte Sätze wirken etwa halb so stark). Gezählt werden echte Sätze der letzten 7 Tage, übersprungene nicht. Die Farbe richtet sich nach den Gesamtsätzen im Vergleich zum meisttrainierten Muskel; grau = nicht trainiert.</div></details>
-    <details class="k3-dd"><summary>Farben</summary><div class="k3-chips" id="k3pal" style="padding:6px 0 8px"></div></details>
     <div class="k3-sub" style="font-size:10px;margin-top:8px;text-align:center">3D-Modell: basiert auf Z-Anatomy (LluisV) / BodyParts3D (DBCLS), CC BY-SA 4.0, verändert.</div>
   </section>`;
 }
@@ -271,17 +268,15 @@ function k3Ui() {
   q('k3tage').innerHTML = ['', ...fsK3.tage].map((t) => `<button data-k3d="${t}" class="${t === fsK3Tag ? 'on' : ''}">${t ? k3TagKurz(t) : 'Woche'}</button>`).join('');
   q('k3info').innerHTML = k3InfoHtml(); q('k3liste').innerHTML = k3ListeHtml();
   q('k3tabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k3t === fsK3Tab));
-  q('k3pal').innerHTML = Object.entries(K3_PAL).map(([n, c]) => `<button class="k3-chip ${n === fsK3Pal ? 'main' : ''}" data-k3p="${n}"><span class="k3-sw" style="background:linear-gradient(90deg,${c})"></span>${n}</button>`).join('');
   koerper3d(q('k3platz'), { farbe: k3Farbe, sel: fsK3Sel, teil: fsK3Teil, mitte: (K3_PAL[fsK3Pal] || K3_PAL.Blutrot)[1], glow: 12,
     tipp: (g, t) => { fsK3Sel = g && FS_MUSKEL[g] ? g : null; fsK3Teil = fsK3Sel ? t : null; k3Ui(); } });
 }
 function k3Anbinden() {
   const k = document.getElementById('k3karte'); if (!k || k.dataset.an) return; k.dataset.an = '1';
   k.addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-k3m],[data-k3d],[data-k3t],[data-k3p]'); if (!b) return;
+    const b = ev.target.closest('[data-k3m],[data-k3d],[data-k3t]'); if (!b) return;
     if (b.dataset.k3d !== undefined) { fsK3Tag = b.dataset.k3d; }
     else if (b.dataset.k3t) { fsK3Tab = b.dataset.k3t; }
-    else if (b.dataset.k3p) { fsK3Pal = b.dataset.k3p; try { localStorage.setItem('ironlog_k3pal', fsK3Pal); } catch (e) {} }
     else { fsK3Sel = b.dataset.k3m || null; fsK3Teil = null; if (b.closest('#k3liste') || b.closest('#k3info')) document.getElementById('k3info').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
     k3Ui();
   });

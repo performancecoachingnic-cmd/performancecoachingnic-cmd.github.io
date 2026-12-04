@@ -1,6 +1,6 @@
 // Iron Log – Service Worker: App startet auch offline. Eigene Dateien: aus dem Speicher, im Hintergrund aktualisiert.
 // Server-Anfragen (andere Adresse) laufen nie über den Speicher.
-const VERSION = 'ironlog-v5';
+const VERSION = 'ironlog-v6';
 const START = ['./', './index.html', './app.html', './manifest.webmanifest', './css/tokens.css', './css/ui.css', './js/main.js', './icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(START)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== VERSION && !x.startsWith('ironlog-alt')).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });

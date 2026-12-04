@@ -25,14 +25,19 @@ export function toast(msg, undo, after) {
 
 // Blatt von unten (Dialog)
 // keep: beim Neuzeichnen desselben Fensters Scrollstelle halten und nicht neu fokussieren
+let sheetT = 0;
 export function sheet(html, keep) {
   const bg = document.getElementById('sheet'), alt = keep && bg.querySelector('.sheet') ? bg.querySelector('.sheet').scrollTop : 0;
-  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  const neu = bg.hidden || bg.classList.contains('zu'); clearTimeout(sheetT); bg.classList.remove('zu');
+  bg.innerHTML = `<div class="sheet${neu ? ' neu' : ''}" role="dialog" aria-modal="true">${html}</div>`;
   bg.hidden = false;
   bg.onclick = (e) => { if (e.target === bg || e.target.closest('[data-close]')) closeSheet(); };
   if (keep) { bg.querySelector('.sheet').scrollTop = alt; return; }
   const f = bg.querySelector('input'); if (f) setTimeout(() => f.focus(), 50);
 }
-export function closeSheet() { document.getElementById('sheet').hidden = true; }
+export function closeSheet() {
+  const bg = document.getElementById('sheet'); if (bg.hidden) return;
+  bg.classList.add('zu'); clearTimeout(sheetT); sheetT = setTimeout(() => { bg.hidden = true; bg.classList.remove('zu'); }, 160);
+}
 
 export const bar = (a, b, thick) => `<div class="bar${thick ? ' thick' : ''}${a > b * 1.02 ? ' over' : ''}"><i style="width:${b ? Math.min(100, a / b * 100) : 0}%"></i></div>`;

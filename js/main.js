@@ -25,6 +25,7 @@ const SEITEN = {
   mehr: { kopf: mehrKopf, view: mehr, aktion: mehrAktion, nach: mehrNach, aenderung: mehrAenderung },
 };
 
+let bAlt = '', reinT = 0;
 function render() {
   const top = document.getElementById('top'), nav = document.getElementById('nav'), main = document.getElementById('main');
   if (!angemeldet()) {   // Anmeldung vor allem anderen
@@ -36,6 +37,9 @@ function render() {
   top.innerHTML = `${k.html || `<div class="top-l"><h1>${k.title}</h1><div class="sub">${k.sub || ''}</div></div>`}<div class="top-r">${k.right || ''}${medailleKlein(D)}</div>`;
   main.style.paddingBottom = '';
   main.innerHTML = s.view(D);
+  // weicher Übergang nur beim Wechsel des Bereichs, nicht bei jedem Neuzeichnen
+  const bNeu = bereichJetzt() + (tab === 'training' ? ':' + (document.querySelector('[data-t=open]') ? 'liste' : 'tag') : '');
+  if (bNeu !== bAlt) { bAlt = bNeu; main.classList.remove('rein'); void main.offsetWidth; main.classList.add('rein'); clearTimeout(reinT); reinT = setTimeout(() => main.classList.remove('rein'), 260); }
   if (s.nach) s.nach(D, render);
   if (echt()) datenMerken(D);
   bereichTour();
@@ -81,7 +85,7 @@ if (!echt()) geladen();
 let kopfY = 0;
 window.addEventListener('scroll', () => {
   const y = Math.max(0, window.scrollY), top = document.getElementById('top');
-  if (y > kopfY + 6 && y > 70 && !document.querySelector('.tour-blase')) top.classList.add('weg'); else if (y < kopfY - 6 || y <= 70) top.classList.remove('weg');
+  if (y > kopfY + 2 && y > 44 && !document.querySelector('.tour-blase')) top.classList.add('weg'); else if (y < kopfY - 4 || y <= 44) top.classList.remove('weg');
   kopfY = y;
 }, { passive: true });
 // Installierbar: Offline-Speicher und Installations-Angebot merken (Knopf in Mehr → Einstellungen)

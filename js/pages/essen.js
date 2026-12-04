@@ -57,7 +57,7 @@ export function essen(D) {
     <div style="margin-bottom:6px"><span class="num">${fmt(e.kcal)}<small>/ ${fmt(g.kcal)} kcal</small></span></div>
     ${bar(e.kcal, g.kcal, true)}
     <div class="grid3" style="margin-top:12px">
-      ${[['Protein', e.p, g.p], ['Carbs', e.c, g.c], ['Fett', e.f, g.f]].map(([l, a, b]) => `<div class="meter"><div class="between small"><span>${l}</span><span><b>${fmt(a)}</b>/${fmt(b)}</span></div>${bar(a, b)}</div>`).join('')}
+      ${[['Protein', e.p, g.p], ['Kohlenhydrate', e.c, g.c], ['Fett', e.f, g.f]].map(([l, a, b]) => `<div class="meter"><div class="between small"><span>${l}</span><span><b>${fmt(a)}</b>/${fmt(b)}</span></div>${bar(a, b)}</div>`).join('')}
     </div>
   </section>
 
@@ -68,7 +68,6 @@ export function essen(D) {
       <button class="btn" data-h="add" data-m="beschreibung" style="flex-direction:column;gap:4px;padding:12px 4px">${ic('text', 22)}<span class="small">Beschreiben</span></button>
       <button class="btn" data-h="add" data-m="selbst" style="flex-direction:column;gap:4px;padding:12px 4px">${ic('pen', 22)}<span class="small">Selbst</span></button>
     </div>
-    <div class="muted small" style="margin-top:8px">Foto oder Beschreibung: die KI schätzt Menge und Makros, du kannst alles vor dem Speichern ändern.</div>
   </section>
 
   ${ms.length ? `<section class="card">
@@ -86,7 +85,7 @@ export function essen(D) {
     <div class="card-h"><h2>Eingetragen</h2><span class="meta">${D.food.length}</span></div>
     ${D.food.length ? `<div class="list">${D.food.map((x) => `
       <div class="li"><span class="time">${x.time}</span>
-        <div class="body"><b>${esc(x.name)}</b><div class="muted">${x.kcal} kcal · P ${x.p} · C ${x.c} · F ${x.f} · ${E_SRC[x.src]}</div></div>
+        <div class="body"><b>${esc(x.name)}</b><div class="muted">${x.kcal} kcal · P ${x.p} · KH ${x.c} · F ${x.f} · ${E_SRC[x.src]}</div></div>
         <button class="btn ghost small" data-h="fdel" data-id="${x.id}" aria-label="${esc(x.name)} löschen">${ic('x', 18)}</button>
       </div>`).join('')}</div>` : '<div class="muted small">Noch nichts außerhalb des Plans eingetragen.</div>'}
   </section>
@@ -144,7 +143,7 @@ function eErgebnis(r, src) {
   <div class="btns" style="margin-top:14px"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="fSave" data-src="${src}">Eintragen</button></div>`;
 }
 const eMakroFelder = (r = {}) => `<div class="grid2" style="grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px">
-  ${[['kcal', 'kcal'], ['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fett']].map(([k, l]) => `<div class="field"><label for="f_${k}">${l}</label><input id="f_${k}" class="input" inputmode="numeric" value="${r[k] ?? ''}"></div>`).join('')}</div>`;
+  ${[['kcal', 'kcal'], ['p', 'Protein'], ['c', 'Kohlenhydrate'], ['f', 'Fett']].map(([k, l]) => `<div class="field"><label for="f_${k}">${l}</label><input id="f_${k}" class="input" inputmode="numeric" value="${r[k] ?? ''}"></div>`).join('')}</div>`;
 
 function eSpeichern(D, render, src) {
   const v = (k) => Math.round(parseFloat((document.getElementById('f_' + k).value || '0').replace(',', '.')) || 0);
@@ -162,7 +161,7 @@ export function essenAktion(el, D, render) {
     toast(m.eaten ? `${m.name} gegessen` : `${m.name} wieder offen`, () => Object.assign(m, before), render);
   }
   if (h === 'mopt') {
-    sheet(`<h2>${esc(m.name)}</h2><div class="muted small">${esc(eOhneLaden(m.title))} · ${m.kcal} kcal · P ${m.p} · C ${m.c} · F ${m.f}</div>
+    sheet(`<h2>${esc(m.name)}</h2><div class="muted small">${esc(eOhneLaden(m.title))} · ${m.kcal} kcal · P ${m.p} · KH ${m.c} · F ${m.f}</div>
       <div class="list" style="margin-top:12px">
         <button class="btn block" data-h="manders" data-no="${m.no}">Anders gegessen (Menge ändern)</button>
         <button class="btn block" data-h="mersetzt" data-no="${m.no}">Ersetzt durch etwas anderes</button>
@@ -181,7 +180,7 @@ export function essenAktion(el, D, render) {
   }
   if (h === 'mersetzt') { const b = { ...m }; m.skipped = true; m.eaten = false; render(); toast(`${m.name} ersetzt`, () => Object.assign(m, b), render); return essenAktion({ dataset: { h: 'add', m: 'beschreibung' } }, D, render); }
   if (h === 'mrezept') {
-    sheet(`<h2>${esc(eOhneLaden(m.title))}</h2><div class="muted small">${m.kcal} kcal · P ${m.p} · C ${m.c} · F ${m.f}</div>
+    sheet(`<h2>${esc(eOhneLaden(m.title))}</h2><div class="muted small">${m.kcal} kcal · P ${m.p} · KH ${m.c} · F ${m.f}</div>
       <h3>Zutaten</h3><div class="list">${m.z.map((z) => `<div class="li"><span class="tab" style="min-width:64px;font-weight:600">${eMenge(z)}</span><div class="body">${esc(eOhneLaden(z.n))}</div></div>`).join('')}</div>
       ${m.steps && m.steps.length ? `<h3>Zubereitung</h3><ol>${m.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
       <div class="btns" style="margin-top:18px"><button class="btn" data-close>Schließen</button></div>`);
@@ -236,8 +235,9 @@ export function essenAktion(el, D, render) {
     const L = D.mealPlans;
     sheet(`<h2>Essenspläne</h2><div class="muted small">Der aktive Plan bestimmt Mahlzeiten und Einkaufsliste. Ohne Plan trackst du frei.</div>
       <div class="list" style="margin-top:12px">
-        ${L.list.map((x) => `<button class="li" data-h="pwahl" data-id="${x.id}" style="width:100%;text-align:left;background:none;border:0">
-          <span class="check${L.active === x.id ? ' on' : ''}">${ICON.check}</span><div class="body"><b>${esc(x.name)}</b><div class="muted">${fmt(x.ziel.kcal)} kcal · P ${x.ziel.p} · C ${x.ziel.c} · F ${x.ziel.f} · ${eProTag(x)} Mahlzeiten/Tag</div></div></button>`).join('')}
+        ${L.list.map((x) => `<div class="li" style="padding-right:4px"><button data-h="pwahl" data-id="${x.id}" style="flex:1;display:flex;gap:12px;align-items:center;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;min-width:0">
+          <span class="check${L.active === x.id ? ' on' : ''}">${ICON.check}</span><div class="body"><b>${esc(x.name)}</b><div class="muted">${fmt(x.ziel.kcal)} kcal · P ${x.ziel.p} · KH ${x.ziel.c} · F ${x.ziel.f} · ${eProTag(x)} Mahlzeiten/Tag</div></div></button>
+          <button class="btn ghost small" data-h="pweg" data-id="${x.id}" style="color:var(--bad)" aria-label="${esc(x.name)} löschen">Löschen</button></div>`).join('')}
         <button class="li" data-h="pwahl" data-id="" style="width:100%;text-align:left;background:none;border:0">
           <span class="check${!L.active ? ' on' : ''}">${ICON.check}</span><div class="body"><b>Ohne Plan</b><div class="muted">Nur tracken · Grundziel ${fmt(D.settings.kcal)} kcal</div></div></button>
       </div>
@@ -246,6 +246,18 @@ export function essenAktion(el, D, render) {
   if (h === 'pwahl') {
     const b = D.mealPlans.active, bm = D.meals; D.mealPlans.active = el.dataset.id || null; D.meals = ePlan(D) ? ePlan(D).tage[eHeute()].meals.map((m) => ({ ...m })) : []; closeSheet(); render();
     toast(ePlan(D) ? `Plan: ${ePlan(D).name}` : 'Ohne Plan: nur tracken', () => { D.mealPlans.active = b; D.meals = bm; }, render);
+  }
+  if (h === 'pweg') {
+    const L = D.mealPlans, x = L.list.find((p) => p.id === el.dataset.id); if (!x) return;
+    const akt = L.active === x.id;
+    sheet(`<h2>${esc(x.name)} löschen?</h2><div class="muted">Der Plan mit allen Mahlzeiten verschwindet. Was du schon eingetragen hast, bleibt.${akt ? ' Danach trackst du frei ohne Plan.' : ''}</div>
+      <div class="btns" style="margin-top:14px"><button class="btn" data-h="plaene">Abbrechen</button><button class="btn primary" id="pwegJa" style="background:var(--bad);border-color:var(--bad)">Löschen</button></div>`);
+    document.getElementById('pwegJa').onclick = () => {
+      const i = L.list.indexOf(x), bm = D.meals;
+      L.list.splice(i, 1); if (akt) { L.active = null; D.meals = []; }
+      closeSheet(); render();
+      toast(`${x.name} gelöscht`, () => { L.list.splice(i, 0, x); if (akt) { L.active = x.id; D.meals = bm; } }, render);
+    };
   }
   if (h === 'pneu') planNeu(D, render);
 }
@@ -351,7 +363,7 @@ function eFein(m, t, haupt) {
     m.z.splice(m.z.findIndex((z) => z.m == null) < 0 ? m.z.length : m.z.findIndex((z) => z.m == null), 0, haupt ? { n: 'Olivenöl', m: 10, e: 'ml', nw: [820, 0, 0, 92] } : { n: 'Mandeln', m: 15, e: 'g', nw: [600, 21, 6, 52] });
     eFeinRunden(m, t);
   }
-  // Nährwert-kcal liegen oft etwas über 4/4/9: Überschuss über die Carbs ausgleichen (Protein und Fett bleiben)
+  // Nährwert-kcal liegen oft etwas über 4/4/9: Überschuss über die Kohlenhydrate ausgleichen (Protein und Fett bleiben)
   const ueber = m.kcal - t.kcal;
   if (Math.abs(ueber) > t.kcal * 0.02) eFeinRunden(m, { ...t, c: Math.max(0, t.c - ueber / 4) });
 }
@@ -398,7 +410,7 @@ async function eGerichteBauen(n) {
 
 // ---------- Ziel-Rechner: Grundumsatz (Mifflin-St Jeor) × Aktivität, Ziel, Makros ----------
 // Abnehmen: Tempo wählbar (0,5 / 0,85 / 1 % pro Woche oder eigenes Defizit), keine Obergrenze (Nic 03.12.2026), Hinweis unter dem Grundumsatz.
-// Makros (Nic 04.12.2026): Protein 2 g/kg, Fett 0,5–0,9 g/kg (Standard 0,7, im Rechner wählbar), Rest Carbs.
+// Makros (Nic 04.12.2026): Protein 2 g/kg, Fett 0,5–0,9 g/kg (Standard 0,7, im Rechner wählbar), Rest Kohlenhydrate.
 const E_FETT = [0.5, 0.6, 0.7, 0.8, 0.9];
 const E_AKT = [[1.2, 'Wenig', 'Bürojob, kaum Bewegung'], [1.375, 'Leicht', '1–3× Training pro Woche'], [1.55, 'Mittel', '3–5× Training oder aktiver Job'], [1.725, 'Viel', '6–7× Training oder körperlicher Job']];
 const E_ZIELE = { ab: 'Abnehmen', halten: 'Halten', auf: 'Aufbau' };
@@ -440,12 +452,12 @@ export function eRechnerHtml(D, n) {
     ${(r.tempo || 'normal') === 'eigen' ? `<div class="field" style="margin-top:6px;max-width:60%"><label for="r_eigen">${r.ziel === 'ab' ? 'Defizit pro Tag' : 'Überschuss pro Tag'}</label><div class="row" style="gap:4px"><input id="r_eigen" class="input" inputmode="numeric" value="${r.eigen ?? (r.ziel === 'ab' ? 500 : 250)}"><span class="muted small">kcal</span></div></div>` : ''}` : ''}
     <div class="small" style="margin:10px 0 4px"><b>Fett pro kg Körpergewicht</b></div>
     <div class="seg">${E_FETT.map((x) => `<button class="${(r.fett || 0.7) === x ? 'on' : ''}" data-rfett="${x}">${fmt(x, 1)}</button>`).join('')}</div>
-    <div class="small muted" style="margin-top:4px">Protein 2 g pro kg, Fett ${fmt(r.fett || 0.7, 1)} g pro kg${(r.fett || 0.7) === 0.7 ? ' · Standard' : ''}, der Rest sind Carbs.</div>
+    <div class="small muted" style="margin-top:4px">Protein 2 g pro kg, Fett ${fmt(r.fett || 0.7, 1)} g pro kg${(r.fett || 0.7) === 0.7 ? ' · Standard' : ''}, der Rest sind Kohlenhydrate.</div>
     <div class="card" style="margin:10px 0 0;box-shadow:none;padding:10px 12px;background:var(--track)">
       <div class="between small"><span>Grundumsatz</span><b class="tab">${fmt(e.gu)} kcal</b></div>
       <div class="between small"><span>Verbrauch mit Aktivität</span><b class="tab">${fmt(e.tdee)} kcal</b></div>
       <div class="between" style="margin-top:6px"><span>Dein Ziel</span><b class="tab" style="font-size:18px">${fmt(e.kcal)} kcal</b></div>
-      <div class="small tab" style="margin-top:2px">Protein ${e.p} g · Carbs ${e.c} g · Fett ${e.f} g</div>
+      <div class="small tab" style="margin-top:2px">Protein ${e.p} g · Kohlenhydrate ${e.c} g · Fett ${e.f} g</div>
       ${r.ziel === 'ab' ? `<div class="small muted" style="margin-top:4px">Defizit ${fmt(-e.diff)} kcal · ≈ ${fmt(zuAnz(e.proWoche), 2)} ${eh()} pro Woche (${fmt(e.proWoche / r.kg * 100, 1)} %)</div>` : ''}
       ${e.begrenzt ? `<div class="small" style="margin-top:4px;color:var(--warn)">Hinweis: ${e.begrenzt}</div>` : ''}
       ${r.ziel === 'auf' ? `<div class="small muted" style="margin-top:4px">+${fmt(e.diff)} kcal über dem Verbrauch</div>` : ''}
@@ -485,7 +497,7 @@ const eSlotsNeu = (n) => (n.slots = ZEITEN[n.anzahl].map((time, i) => {
 }).map((sl) => ({ ...sl, tage: eVerteil(sl.k) })));
 const zFeld = (k, l, v) => `<div class="field"><label for="z_${k}">${l}</label><input id="z_${k}" class="input" inputmode="numeric" value="${v}"></div>`;
 const eMkHtml = (m, id) => (eAuto(m) ? `<div class="grid2 tab" style="grid-template-columns:repeat(4,1fr);gap:6px;margin-top:2px;font-weight:600"><span>${m.kcal}</span><span>${m.p}</span><span>${m.c}</span><span>${m.f}</span></div><div class="muted small">Aus den Zutaten berechnet, ändert sich mit der Menge.</div>`
-  : `<div class="grid2" style="grid-template-columns:repeat(4,1fr);gap:6px;margin-top:2px">${[['kcal', 'kcal'], ['p', 'P'], ['c', 'C'], ['f', 'F']].map(([k, l]) => `<input class="input" data-g="${id}" data-k="${k}" inputmode="numeric" value="${m[k] || ''}" placeholder="${l}" aria-label="${l}">`).join('')}</div>`);
+  : `<div class="grid2" style="grid-template-columns:repeat(4,1fr);gap:6px;margin-top:2px">${[['kcal', 'kcal'], ['p', 'P'], ['c', 'KH'], ['f', 'F']].map(([k, l]) => `<input class="input" data-g="${id}" data-k="${k}" inputmode="numeric" value="${m[k] || ''}" placeholder="${l}" aria-label="${l}">`).join('')}</div>`);
 const eWochenStreifen = (n) => `<div class="small muted" style="margin-bottom:4px">kcal pro Tag · Ziel ${fmt(n.ziel.kcal)}</div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${E_TAGE.map((t, d) => {
   const k = eTagKcal(n, d), ok = Math.abs(k - n.ziel.kcal) <= n.ziel.kcal * 0.05;
   return `<button class="small" data-wtag="${d}" style="background:none;border:0;padding:2px 0;cursor:pointer;color:inherit" aria-label="${t} ansehen"><b>${t}</b><div class="tab" style="font-size:11px;color:${k ? (ok ? 'var(--ok,#3c9a5f)' : 'var(--warn,#b4561e)') : 'var(--muted)'}">${k ? fmt(k) : '–'}</div></button>`; }).join('')}</div>`;
@@ -496,12 +508,12 @@ function eTagSicht(n) {
   return `<div class="seg" style="margin:6px 0 10px">${E_TAGE.map((t, i) => `<button class="${i === d ? 'on' : ''}" data-sicht="${i}">${t}</button>`).join('')}</div>
     <div class="card" style="margin:0 0 10px;box-shadow:none;padding:10px 12px">
       <div class="between small"><span>${['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'][d]}</span><span><b>${fmt(s.kcal)}</b> / ${fmt(n.ziel.kcal)} kcal</span></div>${bar(s.kcal, n.ziel.kcal)}
-      <div class="muted small tab" style="margin-top:6px">P ${s.p}/${n.ziel.p} · C ${s.c}/${n.ziel.c} · F ${s.f}/${n.ziel.f}</div></div>
+      <div class="muted small tab" style="margin-top:6px">P ${s.p}/${n.ziel.p} · KH ${s.c}/${n.ziel.c} · F ${s.f}/${n.ziel.f}</div></div>
     ${ms.map(({ sl, si, gi, m }) => `<div class="card" style="margin:0 0 10px;box-shadow:none;padding:10px 12px">
       <div class="between"><b>${sl.time} · ${esc(sl.name)}</b><span class="muted small">${E_ZUB[sl.zub]} · ${m.kcal} kcal</span></div>
       <div style="margin:2px 0 6px">${esc(eOhneLaden(m.title)) || '<span class="muted">noch leer</span>'}${sl.k > 1 ? ` <span class="badge">Gericht ${E_BU[gi]}</span>` : ''}</div>
       ${m.z.filter((z) => z.n).map((z) => `<div class="row small" style="gap:8px"><span class="tab" style="min-width:58px;font-weight:600">${eMenge(z)}</span><span>${esc(eOhneLaden(z.n))}</span></div>`).join('')}
-      <div class="between" style="margin-top:6px"><span class="muted small tab">P ${m.p} · C ${m.c} · F ${m.f}</span><button class="btn ghost small" data-edit="${si}.${gi}">${ic('pen', 14)} Bearbeiten</button></div>
+      <div class="between" style="margin-top:6px"><span class="muted small tab">P ${m.p} · KH ${m.c} · F ${m.f}</span><button class="btn ghost small" data-edit="${si}.${gi}">${ic('pen', 14)} Bearbeiten</button></div>
     </div>`).join('')}`;
 }
 
@@ -512,7 +524,7 @@ function planNeuZeigen(D, render, keep) {
     sheet(`<h2>Neuer Essensplan</h2><div class="muted small">Schritt 1 von 3 · Name und Ziele · ein Plan gilt immer für eine Woche (Mo–So)</div>
       <div class="field" style="margin-top:12px"><label for="pn">Name</label><input id="pn" class="input" placeholder="z. B. Diät, Aufbau, Urlaub" value="${esc(n.name)}"></div>
       <h3>Ziele pro Tag</h3><div class="muted small">Vorgefüllt mit deinem Grundziel. Gelten nur, wenn dieser Plan aktiv ist.</div>
-      <div class="grid2" style="grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px">${zFeld('kcal', 'kcal', n.ziel.kcal)}${zFeld('p', 'Protein', n.ziel.p)}${zFeld('c', 'Carbs', n.ziel.c)}${zFeld('f', 'Fett', n.ziel.f)}</div>
+      <div class="grid2" style="grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px">${zFeld('kcal', 'kcal', n.ziel.kcal)}${zFeld('p', 'Protein', n.ziel.p)}${zFeld('c', 'Kohlenhydrate', n.ziel.c)}${zFeld('f', 'Fett', n.ziel.f)}</div>
       <div class="muted small" id="zCheck" style="margin-top:6px"></div>
       ${eRechnerHtml(D, n)}
       <h3>Wie erstellen?</h3>
@@ -581,7 +593,7 @@ function planNeuZeigen(D, render, keep) {
           <input class="input" data-g="${id}" data-zi="${j}" data-k="n" value="${esc(z.n)}" placeholder="z. B. Skyr" style="flex:1;min-width:0" aria-label="Zutat">
           <button class="btn ghost small" data-zdel="${id}.${j}" aria-label="Zutat entfernen">${ic('x', 16)}</button></div>`).join('')}
         <button class="btn ghost small" data-zadd="${id}">${ic('plus', 16)} Zutat</button>
-        <div class="grid2 small muted" style="grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px"><span>kcal</span><span>Protein</span><span>Carbs</span><span>Fett</span></div>
+        <div class="grid2 small muted" style="grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px"><span>kcal</span><span>Protein</span><span>Kohlenhydrate</span><span>Fett</span></div>
         <div id="pMk${si}_${gi}" data-auto="${eAuto(m) ? 1 : 0}">${eMkHtml(m, id)}</div>
       </div>`; }).join('')}`).join('')}
     <div class="muted small">Zutat ohne Menge = Vorrat (z. B. Salz, Gewürze), kommt nicht auf die Einkaufsliste.${n.beispiel ? ' <b>Beispiel-Gerichte</b>: Server noch nicht verbunden, mit Server schlägt Gemini echte Gerichte nach deinen Vorlieben vor.' : ''}</div>

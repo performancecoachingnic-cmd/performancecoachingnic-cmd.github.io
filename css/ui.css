@@ -8,7 +8,7 @@ button,input,select{font:inherit;color:inherit}
 
 /* ---------- Gerüst ---------- */
 .app{max-width:560px;margin:0 auto;min-height:100vh}
-.top{position:sticky;top:0;z-index:5;transition:transform .25s ease;will-change:transform;background:var(--head);color:var(--head-text);display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) var(--pad) 12px}
+.top{position:sticky;top:0;z-index:5;transition:transform .18s cubic-bezier(.3,.7,.3,1);will-change:transform;background:var(--head);color:var(--head-text);display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) var(--pad) 12px}
 .top h1{font:700 var(--fs-title)/1 var(--font-head);text-transform:uppercase;letter-spacing:.04em}
 .top .sub{color:#aab3bb;font-size:var(--fs-small)}
 .top .right{font:600 var(--fs-num)/1 var(--font);text-align:right}
@@ -258,3 +258,25 @@ textarea.input{font:inherit;resize:vertical}
 #tour.tippen .tour-loch{animation:tourPuls 1.2s ease-in-out infinite}
 @keyframes tourPuls{0%,100%{box-shadow:0 0 0 2px var(--accent),0 0 0 9999px rgba(10,12,14,.66)}50%{box-shadow:0 0 0 6px var(--accent),0 0 0 9999px rgba(10,12,14,.66)}}
 .tour-tipp{font-weight:600;color:var(--accent);font-size:14px}
+/* Feinschliff (Nic 04.12.2026): Übergänge, Rückmeldung beim Tippen */
+.main.rein>*{animation:rein .2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.btn,.chip,.check,.c-senden,.e-planzeile,.k3-chip,.top-med,.nav button,.k3-tage button,.k3-tabs button,.k3-knoepfe button{transition:transform .08s ease,background-color .15s ease,color .15s ease,border-color .15s ease}
+.btn:active:not(:disabled),.chip:active,.check:active,.c-senden:active,.e-planzeile:active,.k3-chip:active,.top-med:active,.k3-tage button:active,.k3-tabs button:active,.k3-knoepfe button:active{transform:scale(.96)}
+.nav button:active{transform:scale(.92)}
+.li.pick:active,.li[data-h]:active,.li[data-t]:active{background:var(--line-soft)}
+.li.pick,.li[data-h],.li[data-t]{transition:background-color .12s ease}
+.sheet-bg:not([hidden]){animation:dunkel .18s ease both}
+.sheet.neu{animation:hoch .24s cubic-bezier(.2,.8,.2,1) both}
+.sheet-bg.zu{animation:hell .16s ease both}.sheet-bg.zu .sheet{animation:runter .16s ease-in both}
+@keyframes dunkel{from{background:rgba(20,24,28,0)}}
+@keyframes hell{to{background:rgba(20,24,28,0)}}
+@keyframes hoch{from{transform:translateY(100%)}to{transform:none}}
+@keyframes runter{to{transform:translateY(100%)}}
+.toast:not([hidden]){animation:toast .2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes toast{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.bar i{transition:width .3s ease}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.m-liste{padding-top:2px;padding-bottom:2px}
+.m-liste .li:first-child{border-top:0}
+.m-ic{width:28px;flex:none;display:grid;place-items:center;color:var(--muted)}

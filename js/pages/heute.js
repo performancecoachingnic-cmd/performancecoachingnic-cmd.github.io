@@ -57,7 +57,7 @@ function alsNaechstes(D, x) {
     <div class="grid3" style="grid-template-columns:repeat(4,1fr);margin:12px 0">
       <div class="kpi"><span class="lbl">kcal</span><span class="num">${nm.kcal}</span></div>
       <div class="kpi"><span class="lbl">Protein</span><span class="num">${nm.p}<small>g</small></span></div>
-      <div class="kpi"><span class="lbl">Carbs</span><span class="num">${nm.c}<small>g</small></span></div>
+      <div class="kpi"><span class="lbl">Kohlenhydrate</span><span class="num">${nm.c}<small>g</small></span></div>
       <div class="kpi"><span class="lbl">Fett</span><span class="num">${nm.f}<small>g</small></span></div>
     </div>
     <div class="btns"><button class="btn primary" data-h="eat" data-no="${nm.no}">Gegessen</button><button class="btn" data-h="recipe" data-no="${nm.no}">Rezept</button></div>
@@ -76,7 +76,7 @@ export function heute(D) {
     <div style="margin-bottom:6px"><span class="num">${fmt(e.kcal)}<small>/ ${fmt(g.kcal)} kcal</small></span></div>
     ${bar(e.kcal, g.kcal, true)}
     <div style="display:grid;gap:10px;margin-top:14px">
-      ${[['Protein', e.p, g.p], ['Carbs', e.c, g.c], ['Fett', e.f, g.f]].map(([l, a, b]) => `<div class="meter"><div class="between small"><span>${l}</span><span><b>${fmt(a)}</b> / ${fmt(b)} g</span></div>${bar(a, b)}</div>`).join('')}
+      ${[['Protein', e.p, g.p], ['Kohlenhydrate', e.c, g.c], ['Fett', e.f, g.f]].map(([l, a, b]) => `<div class="meter"><div class="between small"><span>${l}</span><span><b>${fmt(a)}</b> / ${fmt(b)} g</span></div>${bar(a, b)}</div>`).join('')}
     </div>
   </section>
 

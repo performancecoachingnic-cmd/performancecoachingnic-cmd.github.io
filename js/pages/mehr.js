@@ -56,13 +56,13 @@ const M_GRUPPEN = (D) => {
   const ziel = { ab: 'Abnehmen', auf: 'Aufbauen', halten: 'Halten' }[D.profil.ziel] || '';
   const G = D.verlauf.gewicht.slice(-7), kg = G.reduce((a, x) => a + x.kg, 0) / G.length;
   return [
-    ['Fortschritt', [['fortschritt', 'fortschritt', 'Fortschritt', G.length ? `${fmt(zuAnz(kg), 1)} ${eh()} Schnitt · Training, Essen, Kraft` : 'Gewicht, Training, Essen, Kraft']]],
+    ['Fortschritt', [['fortschritt', 'fortschritt', 'Fortschritt', G.length ? `${fmt(zuAnz(kg), 1)} ${eh()} im Schnitt` : 'Gewicht, Essen, Kraft, Fotos']]],
     ['Ziele', [['ziele', 'ziel', 'Ziele und Rechner', `${fmt(s.kcal)} kcal · P ${s.p} g · ${ziel}`]]],
     ['Einträge', [['supps', 'pille', 'Supplements', supps.length ? `${supps.filter((x) => x.heute && x.faellig !== false).length} von ${supps.filter((x) => x.faellig !== false).length} heute genommen` : 'Noch keine eingetragen']]],
     ['Extras', [
-      ['bibliothek', 'buch', 'Übungsbibliothek', `${UEB.length} Übungen · Muskelkarte · zum Plan hinzufügen`],
-      ['nachtragen', 'uhr', 'Nachtragen', 'Training, Essen, Gewicht für vergangene Tage'],
-      ['ki', 'funke', 'KI-Coach', 'Fragen stellen, nur auf Befehl'],
+      ['bibliothek', 'buch', 'Übungsbibliothek', `${UEB.length} Übungen`],
+      ['nachtragen', 'uhr', 'Nachtragen', 'Vergangene Tage ergänzen'],
+      ['ki', 'chat', 'KI-Coach', 'Fragen zu Training und Essen'],
       ['rang', 'medaille', 'Rang', `${rg.name} · ${D.einheitenGesamt || 0} Einheiten${rg.naechster ? ` · ${rg.naechster[0] - (D.einheitenGesamt || 0)} bis ${rg.naechster[1]}` : ''}`],
     ]],
     ['Einstellungen', [
@@ -75,7 +75,7 @@ const M_GRUPPEN = (D) => {
 export function mehrKopf(D) {
   if (mSeite === 'ki') return coachKopf();
   if (mSeite) { const z = M_GRUPPEN(D).flatMap((g) => g[1]).find((x) => x[0] === mSeite); return { title: z ? z[2] : 'Mehr', sub: 'Mehr', right: `<button class="right" data-h="mzurueck" aria-label="Zurück zu Mehr">‹ Mehr</button>` }; }
-  return { title: 'Mehr', sub: 'Ziele, Einträge, Extras, Einstellungen' };
+  return { title: 'Mehr', sub: '' };
 }
 
 // ---------- Supplements ----------
@@ -146,7 +146,7 @@ function mSuppSheet(D, x, loeschen) {
 // ---------- Ziele und Rechner ----------
 // Grundziel = gilt, wenn kein Essensplan aktiv ist (ein Plan hat eigene Ziele). Rechner füllt die Felder, gespeichert wird erst mit „Speichern“.
 let mZ = null;
-const M_ZF = [['kcal', 'kcal', ''], ['p', 'Protein', 'g'], ['c', 'Carbs', 'g'], ['f', 'Fett', 'g']];
+const M_ZF = [['kcal', 'kcal', ''], ['p', 'Protein', 'g'], ['c', 'Kohlenhydrate', 'g'], ['f', 'Fett', 'g']];
 function mZiele(D) {
   const s = D.settings, z = mZ.ziel, pl = (D.mealPlans.list || []).find((x) => x.id === D.mealPlans.active);
   const feld = (k, l, v) => `<div class="field"><label for="z_${k}">${l}</label><input id="z_${k}" class="input" inputmode="numeric" value="${v}"></div>`;
@@ -284,14 +284,14 @@ export function mehr(D) {
   if (mSeite === 'rang') return mRangSeite(D);
   if (mSeite === 'ki') return coach(D);
   if (mSeite) return `<section class="card"><div class="empty"><b>Entwurf folgt</b>Diese Seite baue ich als Nächstes einzeln und zeige sie dir.</div></section>`;
-  return M_GRUPPEN(D).map(([titel, zeilen]) => `<section class="card">
-    <div class="card-h"><h2>${titel}</h2></div>
-    <div class="list">${zeilen.map(([id, icon, name, sub]) => `
+  // Zwei ruhige Listen statt einer Karte je Gruppe (Nic 04.12.2026: weniger „KI-Look“)
+  const G = M_GRUPPEN(D), haupt = G.filter((g) => g[0] !== 'Einstellungen').flatMap((g) => g[1]), einst = (G.find((g) => g[0] === 'Einstellungen') || [0, []])[1];
+  const liste = (Z) => `<section class="card m-liste"><div class="list">${Z.map(([id, icon, name, sub]) => `
       <button class="li pick" data-h="mseite" data-a="${id}">
-        <span style="width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)">${ic(icon, 20)}</span>
+        <span class="m-ic">${ic(icon, 22)}</span>
         <div class="body"><b>${name}</b><div class="muted">${esc(sub)}</div></div>
-        <span class="muted">${ic('chev', 16)}</span></button>`).join('')}</div>
-  </section>`).join('');
+        <span class="muted">${ic('chev', 16)}</span></button>`).join('')}</div></section>`;
+  return liste(haupt) + liste(einst);
 }
 
 export function mehrAktion(el, D, render, go) {

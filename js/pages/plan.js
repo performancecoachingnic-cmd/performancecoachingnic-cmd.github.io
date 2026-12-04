@@ -181,7 +181,7 @@ const planKopie = (days) => days.map((t) => ({ no: t.no, name: t.name, rest_day:
 // Pläne: wechseln, neu (leer oder Kopie), löschen (Nic 04.12.2026: mehrere Pläne, komplett selbst bauen)
 function planListe(D, render) {
   sheet(`<h2>Trainingspläne</h2><div class="muted small">Der gewählte Plan startet heute mit Tag 1. Gewichte und Verlauf bleiben je Übung erhalten.</div>
-    <div class="list" style="margin-top:8px"><div class="li"><span class="body"><b>${esc(D.plan.name)}</b><span class="muted" style="display:block">${tageTxt(D.plan.days.length)}</span></span><span class="badge accent">aktiv</span></div>
+    <div class="list" style="margin-top:8px"><div class="li"><span class="body"><b>${esc(D.plan.name)}</b><span class="muted" style="display:block">${tageTxt(D.plan.days.length)}</span></span><span class="badge accent">aktiv</span>${D.plan.others.length ? '<button class="btn ghost small" data-plweg="aktiv" style="color:var(--bad)" aria-label="Aktiven Plan löschen">Löschen</button>' : ''}</div>
     ${D.plan.others.map((p, k) => `<div class="li"><span class="body"><b>${esc(p.name)}</b><span class="muted" style="display:block">${tageTxt(p.days.length)}</span></span>
       <button class="btn ghost small" data-plweg="${k}" style="color:var(--bad)" aria-label="${esc(p.name)} löschen">Löschen</button><button class="btn small" data-pick="${k}">Nutzen</button></div>`).join('')}</div>
     <h3>Neuer Plan</h3>
@@ -191,11 +191,14 @@ function planListe(D, render) {
   const tausch = (P) => { D.plan.others.unshift({ set: D.plan.set, name: D.plan.name, days: D.plan.days }); D.plan.set = P.set; D.plan.name = P.name; D.plan.days = P.days; D.plan.today = 1; D.plan.override = null; PUI.day = 1; PUI.open = -1; };
   document.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => { const k = +b.dataset.pick; closeSheet();
     aendern(D, render, `Plan: ${D.plan.others[k].name}`, () => { tausch(D.plan.others.splice(k, 1)[0]); }); }; });
-  document.querySelectorAll('[data-plweg]').forEach((b) => { b.onclick = () => { const k = +b.dataset.plweg, p = D.plan.others[k];
-    sheet(`<h2>${esc(p.name)} löschen?</h2><div class="muted">${p.days.length} Tage mit ihren Übungen verschwinden. Deine bisherigen Trainings bleiben im Verlauf.</div>
+  document.querySelectorAll('[data-plweg]').forEach((b) => { b.onclick = () => { const akt = b.dataset.plweg === 'aktiv', k = +b.dataset.plweg, p = akt ? D.plan : D.plan.others[k];
+    sheet(`<h2>${esc(p.name)} löschen?</h2><div class="muted">${p.days.length} Tage mit ihren Übungen verschwinden. Deine bisherigen Trainings bleiben im Verlauf.${akt ? ` Danach ist „${esc(D.plan.others[0].name)}“ aktiv und startet heute mit Tag 1.` : ''}</div>
       <div class="btns" style="margin-top:14px"><button class="btn" id="plNein">Abbrechen</button><button class="btn primary" id="plJa" style="background:var(--bad);border-color:var(--bad)">Löschen</button></div>`);
     document.getElementById('plNein').onclick = () => planListe(D, render);
-    document.getElementById('plJa').onclick = () => { closeSheet(); aendern(D, render, `${p.name} gelöscht`, () => { D.plan.others.splice(k, 1); }); }; }; });
+    document.getElementById('plJa').onclick = () => { closeSheet(); aendern(D, render, `${p.name} gelöscht`, () => {
+      if (!akt) { D.plan.others.splice(k, 1); return; }
+      const N = D.plan.others.shift(); D.plan.set = N.set; D.plan.name = N.name; D.plan.days = N.days; D.plan.today = 1; D.plan.override = null; PUI.day = 1; PUI.open = -1;
+    }); }; }; });
   const anlegen = (kopie) => {
     const n = document.getElementById('plNeu').value.trim() || (kopie ? `${D.plan.name} (Kopie)` : `Plan ${D.plan.others.length + 2}`);
     closeSheet();

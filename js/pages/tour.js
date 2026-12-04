@@ -90,7 +90,7 @@ const T_BEREICH = {
   essen: [   // Nic 04.12.2026: Start ohne Plan, Plan ist freiwillig
     { ziel: () => null, titel: 'Essen', text: 'Am Anfang trackst du nur. Du trägst ein, was du isst, die App zählt Kalorien und Makros gegen dein Ziel. Ein Plan ist nicht nötig.' },
     { ziel: () => tKarte('Essen eintragen'), titel: 'Essen eintragen', text: 'Foto vom Teller, kurz beschreiben oder selbst eintragen. Die KI schätzt Menge und Makros, du kannst vor dem Speichern alles ändern.' },
-    { ziel: () => tKarte('Heute'), titel: 'Heute', text: 'Wie viel du heute gegessen hast und was noch offen ist: Kalorien, Protein, Carbs, Fett.' },
+    { ziel: () => tKarte('Heute'), titel: 'Heute', text: 'Wie viel du heute gegessen hast und was noch offen ist: Kalorien, Protein, Kohlenhydrate, Fett.' },
     { ziel: () => document.getElementById('ePlanZeile'), titel: 'Essensplan, wenn du willst', text: 'Unter „Neuer Plan“ baust du dir einen 7-Tage-Plan mit Rezepten und Einkaufsliste, die KI schlägt passende Gerichte vor. Mahlzeiten hakst du dann mit einem Tipp ab. Über „Ohne Plan“ trackst du wieder frei.' },
   ],
 };
@@ -138,7 +138,7 @@ function tZeigen() {
   tEl.classList.toggle('tippen', !!s.tippen);
   tEl.querySelector('.tour-blase').innerHTML = `<div class="tour-zahl">${tI + 1} / ${T_SCHRITTE.length}</div><b>${s.titel}</b><div>${s.text}</div>
     <div class="tour-knoepfe">${letzt ? (start ? '<button class="btn ghost small" data-tour="ende">Später</button>' : '') : '<button class="btn ghost small" data-tour="ende">Überspringen</button>'}
-    <span style="flex:1"></span>${tI && !T_SCHRITTE[tI - 1].tippen ? '<button class="btn small" data-tour="zurueck">Zurück</button>' : ''}${s.tippen ? '<span class="tour-tipp">☝ Tipp auf die markierte Stelle</span>' : `<button class="btn primary small" data-tour="weiter">${letzt ? s.fertig || 'Verstanden' : tI || !start ? 'Weiter' : 'Los geht’s'}</button>`}</div>`;
+    <span style="flex:1"></span>${tI && !T_SCHRITTE[tI - 1].tippen ? '<button class="btn small" data-tour="zurueck">Zurück</button>' : ''}${s.tippen ? '<span class="tour-tipp">Tipp auf die markierte Stelle</span>' : `<button class="btn primary small" data-tour="weiter">${letzt ? s.fertig || 'Verstanden' : tI || !start ? 'Weiter' : 'Los geht’s'}</button>`}</div>`;
   const z = s.ziel();
   if (z && z.offsetHeight > window.innerHeight * 0.45) { z.scrollIntoView({ block: 'start' }); window.scrollBy(0, -84); }   // hohe Karten: nur oberer Teil
   else if (z) z.scrollIntoView({ block: 'center' });
