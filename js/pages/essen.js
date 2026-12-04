@@ -402,7 +402,8 @@ async function eGerichteBauen(n) {
 
 // ---------- Ziel-Rechner: Grundumsatz (Mifflin-St Jeor) × Aktivität, Ziel, Makros ----------
 // Abnehmen: Tempo wählbar (0,5 / 0,85 / 1 % pro Woche oder eigenes Defizit), keine Obergrenze (Nic 03.12.2026), Hinweis unter dem Grundumsatz.
-// Makros: Protein 2,2 g/kg, Fett 0,7 g/kg (0,6 bei Carbs unter 100 g), Rest Carbs.
+// Makros (Nic 04.12.2026): Protein 2 g/kg, Fett 0,5–0,9 g/kg (Standard 0,7, im Rechner wählbar), Rest Carbs.
+const E_FETT = [0.5, 0.6, 0.7, 0.8, 0.9];
 const E_AKT = [[1.2, 'Wenig', 'Bürojob, kaum Bewegung'], [1.375, 'Leicht', '1–3× Training pro Woche'], [1.55, 'Mittel', '3–5× Training oder aktiver Job'], [1.725, 'Viel', '6–7× Training oder körperlicher Job']];
 const E_ZIELE = { ab: 'Abnehmen', halten: 'Halten', auf: 'Aufbau' };
 // Tempo je Ziel: Abnehmen in % Körpergewicht pro Woche, Aufbau als kcal-Überschuss. „Eigenes“ = kcal frei eingeben.
@@ -421,8 +422,7 @@ function eRechne_ziel(r) {
   }
   if (r.ziel === 'auf') { wunsch = t && t[2] ? t[2] : Math.max(0, +r.eigen || 0); kcal = tdee + wunsch; }
   kcal = Math.round(kcal / 10) * 10;
-  const p = Math.round(r.kg * 2.2); let f = Math.round(r.kg * 0.7), c = Math.round((kcal - p * 4 - f * 9) / 4);
-  if (c < 100) { f = Math.round(r.kg * 0.6); c = Math.round((kcal - p * 4 - f * 9) / 4); }
+  const p = Math.round(r.kg * 2), f = Math.round(r.kg * (r.fett || 0.7)), c = Math.max(0, Math.round((kcal - p * 4 - f * 9) / 4));
   return { gu: Math.round(gu), tdee: Math.round(tdee), kcal, p, c, f, proWoche: r.ziel === 'ab' ? (tdee - kcal) * 7 / 7700 : 0, diff: kcal - Math.round(tdee / 10) * 10, begrenzt };
 }
 export function eRechnerHtml(D, n) {
@@ -442,6 +442,9 @@ export function eRechnerHtml(D, n) {
     <div class="seg">${E_TEMPO[r.ziel].map(([k, l]) => `<button class="${(r.tempo || 'normal') === k ? 'on' : ''}" data-rtempo="${k}">${l}</button>`).join('')}</div>
     <div class="small muted" style="margin-top:4px">${(r.tempo || 'normal') === 'eigen' ? (r.ziel === 'ab' ? 'Defizit selbst festlegen' : 'Überschuss selbst festlegen') : r.ziel === 'ab' ? `${fmt(E_TEMPO.ab.find((x) => x[0] === (r.tempo || 'normal'))[2], 2).replace(/,?0+$/, '')} % Körpergewicht pro Woche${(r.tempo || 'normal') === 'normal' ? ' · empfohlen' : ''}` : `+${E_TEMPO.auf.find((x) => x[0] === (r.tempo || 'normal'))[2]} kcal über dem Verbrauch${(r.tempo || 'normal') === 'normal' ? ' · empfohlen' : ''}`}</div>
     ${(r.tempo || 'normal') === 'eigen' ? `<div class="field" style="margin-top:6px;max-width:60%"><label for="r_eigen">${r.ziel === 'ab' ? 'Defizit pro Tag' : 'Überschuss pro Tag'}</label><div class="row" style="gap:4px"><input id="r_eigen" class="input" inputmode="numeric" value="${r.eigen ?? (r.ziel === 'ab' ? 500 : 250)}"><span class="muted small">kcal</span></div></div>` : ''}` : ''}
+    <div class="small" style="margin:10px 0 4px"><b>Fett pro kg Körpergewicht</b></div>
+    <div class="seg">${E_FETT.map((x) => `<button class="${(r.fett || 0.7) === x ? 'on' : ''}" data-rfett="${x}">${fmt(x, 1)}</button>`).join('')}</div>
+    <div class="small muted" style="margin-top:4px">Protein 2 g pro kg, Fett ${fmt(r.fett || 0.7, 1)} g pro kg${(r.fett || 0.7) === 0.7 ? ' · Standard' : ''}, der Rest sind Carbs.</div>
     <div class="card" style="margin:10px 0 0;box-shadow:none;padding:10px 12px;background:var(--track)">
       <div class="between small"><span>Grundumsatz</span><b class="tab">${fmt(e.gu)} kcal</b></div>
       <div class="between small"><span>Verbrauch mit Aktivität</span><b class="tab">${fmt(e.tdee)} kcal</b></div>
@@ -463,13 +466,14 @@ export function eRechnerBinden(D, n, re) {
   document.getElementById('rZu').onclick = () => { n.r = null; re(); };
   for (const k of ['kg', 'cm', 'alter', 'eigen']) { const i = document.getElementById('r_' + k); if (i) i.onchange = () => { lies(); re(); }; }
   document.querySelectorAll('[data-rtempo]').forEach((b) => (b.onclick = () => { lies(); r.tempo = b.dataset.rtempo; if (r.tempo === 'eigen' && r.eigen == null) r.eigen = r.ziel === 'ab' ? 500 : 250; re(); }));
+  document.querySelectorAll('[data-rfett]').forEach((b) => (b.onclick = () => { lies(); r.fett = +b.dataset.rfett; re(); }));
   document.querySelectorAll('[data-rsex]').forEach((b) => (b.onclick = () => { lies(); r.sex = b.dataset.rsex; re(); }));
   document.querySelectorAll('[data-rakt]').forEach((b) => (b.onclick = () => { lies(); r.akt = +b.dataset.rakt; re(); }));
   document.querySelectorAll('[data-rziel]').forEach((b) => (b.onclick = () => { lies(); if (r.ziel !== b.dataset.rziel) { r.tempo = 'normal'; r.eigen = null; } r.ziel = b.dataset.rziel; re(); }));
   document.getElementById('rUeb').onclick = () => {
     lies(); const e = eRechne_ziel(r);
     for (const k of ['kcal', 'p', 'c', 'f']) document.getElementById('z_' + k).value = e[k];
-    Object.assign(D.profil, { sex: r.sex, cm: r.cm, alter: r.alter, akt: r.akt, ziel: r.ziel, tempo: r.tempo || 'normal', eigen: r.eigen ?? null });
+    Object.assign(D.profil, { sex: r.sex, cm: r.cm, alter: r.alter, akt: r.akt, ziel: r.ziel, tempo: r.tempo || 'normal', eigen: r.eigen ?? null, fett: r.fett || 0.7 });
     n.r = null; re(); toast(`Ziele übernommen: ${fmt(e.kcal)} kcal`);
   };
 }

@@ -4,7 +4,7 @@ import { BEISPIEL } from './data/beispiel.js';
 import { leer, datenStart, datenMerken, datenLoeschenLokal } from './daten.js';
 import { heute, heuteKopf, heuteAktion } from './pages/heute.js';
 import { essen, essenKopf, essenAktion } from './pages/essen.js';
-import { training, trainingKopf, trainingAktion, trainingAenderung } from './pages/training.js';
+import { training, trainingKopf, trainingAktion, trainingAenderung, trainingNach } from './pages/training.js';
 import { mehr, mehrKopf, mehrAktion, mehrNach, mehrAenderung, themaSetzen, mehrSeite, mehrAktuell } from './pages/mehr.js';
 import { tourStart, tourGesehen, tourLaeuft, tourBereiche } from './pages/tour.js';
 import { PUI } from './pages/plan.js';
@@ -15,11 +15,11 @@ import { fortschritt, fortschrittKopf, fortschrittAktion, fortschrittNach } from
 const D = window.IRONLOG_DEMO ? BEISPIEL : leer();
 const echt = () => !window.IRONLOG_DEMO && angemeldet();
 let gestartet = false;
-const datenLos = () => { if (!echt() || gestartet) return; gestartet = true; datenStart(D, () => render(), () => { localStorage.removeItem('ironlog_key'); datenLoeschenLokal(); gestartet = false; Object.assign(D, leer()); render(); }); };
+const datenLos = () => { if (!echt() || gestartet) return; gestartet = true; datenStart(D, () => { render(); geladen(); }, () => { localStorage.removeItem('ironlog_key'); datenLoeschenLokal(); gestartet = false; Object.assign(D, leer()); render(); }); };
 let tab = 'heute';
 const SEITEN = {
   heute: { kopf: heuteKopf, view: heute, aktion: heuteAktion },
-  training: { kopf: trainingKopf, view: training, aktion: trainingAktion, aenderung: trainingAenderung },
+  training: { kopf: trainingKopf, view: training, aktion: trainingAktion, aenderung: trainingAenderung, nach: trainingNach },
   essen: { kopf: essenKopf, view: essen, aktion: essenAktion },
   fortschritt: { kopf: fortschrittKopf, view: fortschritt, aktion: fortschrittAktion, nach: fortschrittNach },
   mehr: { kopf: mehrKopf, view: mehr, aktion: mehrAktion, nach: mehrNach, aenderung: mehrAenderung },
@@ -41,7 +41,7 @@ function render() {
   document.getElementById('nav').innerHTML = [['heute', 'Heute'], ['training', 'Training'], ['essen', 'Essen'], ['mehr', 'Mehr']]
     .map(([id, l]) => `<button class="${tab === id || (id === 'mehr' && tab === 'fortschritt') ? 'on' : ''}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${ICON[id]}<span>${l}</span></button>`).join('');
 }
-const go = (t) => { tab = t; if (t === 'mehr') mehrSeite(null); render(); window.scrollTo(0, 0); };
+const go = (t) => { document.getElementById('top').classList.remove('weg'); tab = t; if (t === 'mehr') mehrSeite(null); render(); window.scrollTo(0, 0); };
 // Tour (nach erster Anmeldung oder aus den Einstellungen); am Ende auf Wunsch direkt zu „Ziele und Rechner“
 const tour = () => tourStart(go, (ziele) => { if (ziele) { go('mehr'); mehrSeite('ziele'); render(); } else go('heute'); });
 window.ironlogTour = tour;
@@ -72,6 +72,16 @@ document.addEventListener('keydown', (ev) => {
 });
 try { themaSetzen(localStorage.getItem('ironlog_theme') || 'hell'); } catch (e) { /* kein Speicher */ }
 render();
+// Ladebildschirm schließen: wenn die Daten da sind, ohne Anmeldung sofort
+function geladen() { if (window.ironlogGeladen) window.ironlogGeladen(); }
+if (!echt()) geladen();
+// Kopfzeile beim Scrollen aus- und einblenden
+let kopfY = 0;
+window.addEventListener('scroll', () => {
+  const y = Math.max(0, window.scrollY), top = document.getElementById('top');
+  if (y > kopfY + 6 && y > 70 && !document.querySelector('.tour-blase')) top.classList.add('weg'); else if (y < kopfY - 6 || y <= 70) top.classList.remove('weg');
+  kopfY = y;
+}, { passive: true });
 // Installierbar: Offline-Speicher und Installations-Angebot merken (Knopf in Mehr → Einstellungen)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.ironlogInstall = e; if (tab === 'mehr') render(); });

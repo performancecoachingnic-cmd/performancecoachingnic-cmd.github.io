@@ -25,6 +25,7 @@ const T_BEREICH = {
     { ziel: () => tKarte('Heute dran') || tAus('[data-t=edit]'), titel: 'Training', text: 'Hier startest du das Training des Tages. Noch kein Plan? Dann leg ihn mit „Plan erstellen“ an.' },
     { ziel: () => tKarte('Trainingsplan'), titel: 'Dein Plan als Runde', text: 'Alle Tage deines Plans. Nach dem letzten Tag geht es von vorn los. Antippen öffnet einen Tag.' },
     { ziel: () => tSel('[data-t=edit]'), titel: 'Plan bearbeiten', text: 'Tage, Übungen, Sätze, Wiederholungen und Muskeln selbst festlegen. Mehrere Pläne anlegen und wechseln.' },
+    { ziel: () => tKarte('Muskel-Studio'), titel: 'Muskel-Studio', text: 'Dein Körper in 3D: wischen zum Drehen. Die Farben zeigen, wie viele Sätze jeder Muskel in den letzten 7 Tagen bekommen hat.' },
   ],
   plan: [
     { ziel: () => tAus('#pname'), titel: 'Plan bearbeiten', text: 'Name ändern und über „Pläne“ wechseln, neu anlegen (leer oder als Kopie) oder löschen.' },
@@ -33,13 +34,12 @@ const T_BEREICH = {
     { ziel: () => tKarte('Sätze pro Muskel'), titel: 'Sätze pro Muskel', text: 'Wie viele Sätze jeder Muskel pro Runde bekommt, direkt und indirekt.' },
   ],
   mehr: [
-    { ziel: () => tZeile('fortschritt'), titel: 'Mehr', text: 'Hier liegt alles, was du nicht jeden Tag brauchst. Fortschritt: Gewicht, Kraft, 3D-Muskeln, Fotos.' },
+    { ziel: () => tZeile('fortschritt'), titel: 'Mehr', text: 'Hier liegt alles, was du nicht jeden Tag brauchst. Fortschritt: Gewicht, Essen, Kraft, Fotos.' },
     { ziel: () => tZeile('ziele'), titel: 'Ziele', text: 'Kalorien, Makros und Wasser. Der Rechner hilft beim Einstellen.' },
     { ziel: () => tZeile('supps'), titel: 'Einträge und Extras', text: 'Supplements, Übungsbibliothek, Nachtragen, KI-Coach, Rang und Einstellungen. Jeder Bereich erklärt sich beim ersten Öffnen.' },
   ],
   fortschritt: [
     { ziel: () => tKarte('Gewicht'), titel: 'Fortschritt', text: 'Gewicht mit 7-Tage-Schnitt und Tempo gegen dein Ziel. „Details“ zeigt den Verlauf.' },
-    { ziel: () => tKarte('Muskel-Studio'), titel: 'Muskel-Studio', text: 'Dein Körper in 3D: wischen zum Drehen. Die Farben zeigen, wie viele Sätze jeder Muskel bekommen hat.' },
     { ziel: () => tSel('#fotoKarte'), titel: 'Progress-Fotos', text: 'Einmal pro Woche vier Posen. Darunter siehst du jede Woche nebeneinander und kannst vergleichen.' },
   ],
   supps: [
@@ -75,9 +75,6 @@ const T_BEREICH = {
     { ziel: () => tKarte('Heute'), titel: 'Heute', text: 'Wie viel du heute gegessen hast und was noch offen ist: Kalorien, Protein, Carbs, Fett.' },
     { ziel: () => tKarte('Woche'), titel: 'Woche', text: 'Die letzten 7 Tage auf einen Blick. Grün heißt: Kalorien im Ziel.' },
     { ziel: () => tKarte('Essensplan'), titel: 'Essensplan, wenn du willst', text: 'Unter „Neuer Plan“ baust du dir einen 7-Tage-Plan mit Rezepten und Einkaufsliste, die KI schlägt passende Gerichte vor. Mahlzeiten hakst du dann mit einem Tipp ab. Über „Plan wechseln“ → „Ohne Plan“ trackst du wieder frei.' },
-  ],
-  wochencheck: [
-    { ziel: () => tKarte('Diese Woche'), titel: 'Wochen-Check-in', text: 'Deine Zahlen der letzten 7 Tage gegen die Vorwoche. Darunter Note und Wunsch für nächste Woche.' },
   ],
 };
 let tI = 0, tGo = null, tEnde = null, tEl = null, T_SCHRITTE = T_ALLE, tMerker = 'ironlog_tour';

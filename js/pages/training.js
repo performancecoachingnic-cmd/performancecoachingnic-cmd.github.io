@@ -5,6 +5,7 @@
 import { heuteIso } from '../daten_training.js';
 import { ICON } from '../icons.js';
 import { esc, fmt, toast, sheet, closeSheet, eh, zuAnz, vonAnz } from '../core.js';
+import { muskelStudio, muskelStudioNach } from './fortschritt.js';
 import { PUI, plan, planKopf, planAktion, planAenderung, planOeffnen } from './plan.js';
 
 const UI = { day: null, open: null, restEnd: 0, restT: 0 };
@@ -79,7 +80,8 @@ function uebersicht(D) {
         <span class="chev">${ICON.chev.replace('<svg', '<svg width="20" height="20"')}</span></div>`).join('')}
     </div>
   </section>
-  <button class="btn block" data-t="edit">Plan bearbeiten</button>`;
+  <button class="btn block" data-t="edit">Plan bearbeiten</button>
+  ${muskelStudio(D)}`;
 }
 
 // ---------- Ein Trainingstag ----------
@@ -156,6 +158,7 @@ function zusammenfassung(D, d, s) {
 }
 
 export function training(D) { return PUI.on ? plan(D) : UI.day == null ? uebersicht(D) : tag(D); }
+export function trainingNach(D) { if (!PUI.on && UI.day == null) muskelStudioNach(D); }
 export function trainingAenderung(el, D, render) { if (PUI.on) planAenderung(el, D, render); }
 
 // ---------- Satzpause ----------

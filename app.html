@@ -17,6 +17,26 @@
 <link rel="stylesheet" href="css/ui.css">
 </head>
 <body>
+<!-- Ladebildschirm (Nic 04.12.2026): ganzer Hintergrund im Blau des Symbols, Logo und Name in der Mitte, unten ein Strich, der sich mit dem Laden füllt -->
+<div id="lade" aria-label="App lädt" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <svg class="lade-logo" viewBox="60 140 392 232" aria-hidden="true"><g stroke="#fff" stroke-width="34" stroke-linecap="round" fill="none"><path d="M92 210v92M150 170v172M362 170v172M420 210v92M150 256h212"/></g></svg>
+  <div class="lade-name">Iron Log</div>
+  <div class="lade-leiste"><i id="ladeBalken"></i></div>
+</div>
+<script>
+// Fortschritt: geladene Dateien (bis 85 %), Rest wenn die Daten da sind (main.js ruft ironlogGeladen)
+(function () {
+  var L = { ziel: 0.08, wert: 0, n: 0, fertig: false, start: Date.now() }, el = document.getElementById('lade'), b = document.getElementById('ladeBalken');
+  try { new PerformanceObserver(function (l) { L.n += l.getEntries().length; L.ziel = Math.max(L.ziel, Math.min(0.85, 0.08 + L.n / 34 * 0.77)); }).observe({ type: 'resource', buffered: true }); } catch (e) { L.ziel = 0.6; }
+  window.ironlogGeladen = function () { L.fertig = true; L.ziel = 1; };
+  setTimeout(window.ironlogGeladen, 8000);   // spätestens nach 8 Sekunden weiter
+  (function schritt() {
+    L.wert += (L.ziel - L.wert) * (L.fertig ? 0.25 : 0.08); b.style.width = (L.wert * 100).toFixed(1) + '%'; el.setAttribute('aria-valuenow', Math.round(L.wert * 100));
+    if (L.fertig && L.wert > 0.99 && Date.now() - L.start > 700) { el.classList.add('weg'); setTimeout(function () { el.remove(); }, 350); return; }
+    requestAnimationFrame(schritt);
+  })();
+})();
+</script>
 <div class="app">
   <header class="top" id="top"></header>
   <main class="main" id="main"></main>

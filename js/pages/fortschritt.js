@@ -51,10 +51,6 @@ function fsLinie({ pts, roh = [], ziel, n, einheit, id, h = 170 }) {
 // Antippen/Überfahren: nächster Punkt mit Wert (wird nach jedem Zeichnen angebunden)
 export function fortschrittNach(D, render) {
   if (D && render && !fsDetail) fotoNach(D, render);
-  const platz = document.getElementById('k3platz');
-  if (platz && D) {
-    k3Anbinden(); k3Ui();
-  }
   document.querySelectorAll('.fs-chart').forEach((el) => {
     const c = JSON.parse(el.dataset.c), svg = el.querySelector('svg'), tip = el.querySelector('.fs-tip');
     const X = (i) => c.P.l + (c.W - c.P.l - c.P.r) * i / Math.max(1, c.n - 1), Y = (v) => c.P.t + (c.h - c.P.t - c.P.b) * (1 - (v - c.lo) / (c.hi - c.lo));
@@ -221,7 +217,7 @@ const k3Farbe = (m) => { const v = k3Saetze(m); if (!v) return null; const [lo, 
 const k3F = (m) => k3Farbe(m) || '#6d7686';
 const k3Nf = (x) => x.toLocaleString('de-DE', { maximumFractionDigits: 2 });
 const k3Tiles = (a) => `<div class="k3-tiles">${a.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
-const k3St = (v) => v === 0 ? ['Nicht trainiert', '#6d7686'] : v < 10 ? ['Wenig', '#ffb020'] : v <= 20 ? ['Passend', '#2fd06a'] : ['Sehr viel', '#ff4d4d'];
+const k3St = (v) => v === 0 ? ['Nicht trainiert', 'var(--muted)'] : v < 10 ? ['Wenig', 'var(--warn)'] : v <= 20 ? ['Passend', 'var(--ok)'] : ['Sehr viel', 'var(--bad)'];
 const k3TagKurz = (iso) => { const d = new Date(iso + 'T00:00'); return `${K3_TAGNAME[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.`; };
 const k3Chips = (L) => L.length ? L.sort((x, y) => k3Saetze(y) - k3Saetze(x)).map((m) => `<button class="k3-chip" data-k3m="${m}">${FS_MUSKEL[m]} <b>${k3Nf(k3Saetze(m))}</b></button>`).join('') : '<span class="k3-sub">–</span>';
 
@@ -249,7 +245,8 @@ function k3ListeHtml() {
   const tage = fsK3Tag ? [fsK3Tag] : fsK3.tage;
   return tage.map((t) => { const l = fsK3.E.filter((e) => e.tag === t); return `<details class="k3-dd" ${fsK3Tag ? 'open' : ''}><summary>${k3TagKurz(t)} · ${esc(fsK3.tagName[t] || 'Training')}<small>${l.length} Übungen · ${l.reduce((a, e) => a + e.s, 0)} Sätze</small></summary>${l.map((e) => `<div class="k3-ec"><div class="k3-er"><span>${esc(e.name)}</span><b>${e.s} ${e.s === 1 ? 'Satz' : 'Sätze'}</b></div><div class="k3-chips">${Object.keys(FS_MUSKEL).filter((m) => k3Fak(e, m)).sort((a, b) => k3Fak(e, b) - k3Fak(e, a)).map((m) => `<button class="k3-chip ${k3Fak(e, m) === 1 ? 'main' : ''}" data-k3m="${m}">${FS_MUSKEL[m]} ${k3Fak(e, m) * 100} %</button>`).join('')}</div></div>`).join('')}</details>`; }).join('') || '<div class="k3-sub" style="margin-top:8px">Noch keine Übungen in den letzten 7 Tagen.</div>';
 }
-function fsKoerperKarte(D) {
+// Muskel-Studio steht seit 04.12.2026 unter Training ganz unten (Nic)
+export function muskelStudio(D) {
   fsK3 = fsStudioDaten(D); if (fsK3Tag && !fsK3.tage.includes(fsK3Tag)) fsK3Tag = '';
   return `<section class="card k3-karte" id="k3karte">
     <div class="card-h"><h2>Muskel-Studio</h2><span class="meta">letzte 7 Tage</span></div>
@@ -266,6 +263,7 @@ function fsKoerperKarte(D) {
     <div class="k3-sub" style="font-size:10px;margin-top:8px;text-align:center">3D-Modell: basiert auf Z-Anatomy (LluisV) / BodyParts3D (DBCLS), CC BY-SA 4.0, verändert.</div>
   </section>`;
 }
+export function muskelStudioNach(D) { if (D && document.getElementById('k3platz')) { k3Anbinden(); k3Ui(); } }
 // Teile der Karte neu füllen (ohne die 3D-Bühne neu zu bauen)
 function k3Ui() {
   const q = (id) => document.getElementById(id); if (!q('k3karte')) return;
@@ -333,7 +331,6 @@ export function fortschritt(D) {
     </div>
     <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;text-align:center;margin-top:4px">${T.slice(-8).map((x, i, A) => `<span class="small muted tab" style="font-size:10px">${fsWoche(A.length - 1 - i).replace('KW ', '')}</span>`).join('')}</div>
   </section>` : leerK('Training', '<b>Noch kein Training</b>Nach deiner ersten Einheit erscheint hier deine Woche.')}
-  ${fsKoerperKarte(D)}
   ${fotoKarte(D)}
   ${hatK ? `<section class="card">
     <div class="card-h"><h2>Kraft</h2><button class="btn ghost small" data-h="fdetail" data-a="kraft">1RM · Details ${ic('chev', 14)}</button></div>

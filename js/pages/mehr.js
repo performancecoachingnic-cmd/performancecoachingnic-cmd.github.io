@@ -6,8 +6,6 @@ import { UEB } from '../data/uebungen.js';
 import { MEDAILLE } from '../data/medaillen.js';
 import { bibliothek, bibliothekNach, bibliothekAktion } from './bibliothek.js';
 import { coach, coachAktion } from './coach.js';
-import { wochencheck, wochencheckNach, wochencheckAktion, wcSichtbar, wcDieseWoche } from '../wochencheck.js';
-import { fotoNach } from '../fotos.js';
 import { dsFaellig } from '../daten_supps.js';
 import { abmelden } from './login.js';
 import { tourZuruecksetzen } from './tour.js';
@@ -57,7 +55,6 @@ const M_GRUPPEN = (D) => {
   const G = D.verlauf.gewicht.slice(-7), kg = G.reduce((a, x) => a + x.kg, 0) / G.length;
   return [
     ['Fortschritt', [['fortschritt', 'fortschritt', 'Fortschritt', G.length ? `${fmt(zuAnz(kg), 1)} ${eh()} Schnitt · Training, Essen, Kraft` : 'Gewicht, Training, Essen, Kraft']]],
-    ...(wcSichtbar(D) ? [['Wochen-Check-in', [['wochencheck', 'check', 'Wochen-Check-in', wcDieseWoche(D) ? 'diese Woche erledigt' : 'Zahlen, Note, Wunsch für nächste Woche']]]] : []),
     ['Ziele', [['ziele', 'ziel', 'Ziele und Rechner', `${fmt(s.kcal)} kcal · P ${s.p} g · ${ziel}`]]],
     ['Einträge', [['supps', 'pille', 'Supplements', supps.length ? `${supps.filter((x) => x.heute && x.faellig !== false).length} von ${supps.filter((x) => x.faellig !== false).length} heute genommen` : 'Noch keine eingetragen']]],
     ['Extras', [
@@ -272,7 +269,7 @@ export function mehrAenderung(el, D, render) {
   if (k === 'train_time' && /^\d\d:\d\d$/.test(v)) setze(D.plan, 'time', v, `Training um ${v}`);
 }
 
-export function mehrNach(D, render) { if (mSeite === 'ziele' && mZ) mZieleBinden(D, render); if (mSeite === 'bibliothek') bibliothekNach(); if (mSeite === 'wochencheck') { wochencheckNach(); fotoNach(D, render); } }
+export function mehrNach(D, render) { if (mSeite === 'ziele' && mZ) mZieleBinden(D, render); if (mSeite === 'bibliothek') bibliothekNach(); }
 
 export function mehr(D) {
   if (mSeite === 'ziele') { if (!mZ) mZ = { ziel: { ...D.settings }, r: { kg: D.weight.today || D.weight.last || 80, ...D.profil } }; return mZiele(D); }
@@ -283,7 +280,6 @@ export function mehr(D) {
   if (mSeite === 'bibliothek') return bibliothek(D);
   if (mSeite === 'rang') return mRangSeite(D);
   if (mSeite === 'ki') return coach(D);
-  if (mSeite === 'wochencheck') return wochencheck(D);
   if (mSeite) return `<section class="card"><div class="empty"><b>Entwurf folgt</b>Diese Seite baue ich als Nächstes einzeln und zeige sie dir.</div></section>`;
   return M_GRUPPEN(D).map(([titel, zeilen]) => `<section class="card">
     <div class="card-h"><h2>${titel}</h2></div>
@@ -300,7 +296,6 @@ export function mehrAktion(el, D, render, go) {
   if (mSeite === 'nachtragen' && /^n/.test(h)) return nachtragenAktion(el, D, render);
   if (mSeite === 'bibliothek' && /^b/.test(h)) return bibliothekAktion(el, D, render);
   if (mSeite === 'ki' && /^c/.test(h)) return coachAktion(el, D, render);
-  if (mSeite === 'wochencheck' && /^wc/.test(h)) return wochencheckAktion(el, D, render);
   if (h === 'mseite' && el.dataset.a === 'fortschritt') { go('fortschritt'); window.scrollTo(0, 0); return; }
   if (h === 'mseite') { mZ = null; mSeite = el.dataset.a; render(); window.scrollTo(0, 0); }
   const L = D.supps = D.supps || [], finde = () => L.find((x) => String(x.id) === el.dataset.id);

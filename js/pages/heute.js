@@ -5,8 +5,7 @@ import { esc, fmt, ic, toast, sheet, closeSheet, bar, eh, zuAnz, vonAnz } from '
 import { trainingHeute, trainingOeffnen } from './training.js';
 import { tagesSumme, eZiel, essenAktion, eOhneLaden } from './essen.js';
 import { FO_POSEN, foDieseWoche, foTagHeute } from '../fotos.js';
-import { wcSichtbar, wcDieseWoche, wcTagHeute } from '../wochencheck.js';
-import { suppTermine, mehrSeite } from './mehr.js';
+import { suppTermine } from './mehr.js';
 
 
 const waterMl = (D) => D.water.reduce((a, b) => a + b, 0);
@@ -31,7 +30,6 @@ function eintraege(D) {
   if (tr) list.push({ t: tr.time, kind: 'training', name: `Training · Tag ${tr.day_no}`, info: `${esc(tr.name)} · ${tr.exercises} Übungen`, done: tr.done });
   for (const g of suppTermine(D)) list.push({ t: g.t, kind: 'supp', z: g.zeit, name: `Supplements ${g.zeit}`, info: g.X.map((x) => `${esc(x.name)}${x.menge ? ` ${esc(x.menge)}` : ''}`).join(' · '), done: g.X.every((x) => x.heute) });
   if (foTagHeute(D)) { const n = foDieseWoche(D).length; list.push({ t: D.settings.photo_time || '10:15', kind: 'fotos', name: 'Progress-Fotos', info: `${n} von ${FO_POSEN.length} Posen`, done: n >= FO_POSEN.length }); }
-  if (wcSichtbar(D) && wcTagHeute(D)) list.push({ t: D.settings.checkin_time || '12:30', kind: 'wcheck', name: 'Wochen-Check-in', info: wcDieseWoche(D) ? 'erledigt' : 'Zahlen ansehen, Note, Wunsch', done: !!wcDieseWoche(D) });
   return list.sort((a, b) => a.t.localeCompare(b.t));
 }
 
@@ -49,9 +47,6 @@ function alsNaechstes(D, x) {
   if (x.kind === 'fotos') return `<section class="card key">${kopf}
     <b>Progress-Fotos</b><div class="muted small">${x.info} · nüchtern, nach dem Wiegen</div>
     <button class="btn primary block" data-h="fotos" style="margin-top:12px">Zu den Fotos</button></section>`;
-  if (x.kind === 'wcheck') return `<section class="card key">${kopf}
-    <b>Wochen-Check-in</b><div class="muted small">${x.info}</div>
-    <button class="btn primary block" data-h="wcheck" style="margin-top:12px">Check-in öffnen</button></section>`;
   if (x.kind === 'supp') return `<section class="card key">${kopf}
     <b>${x.name[0].toUpperCase() + x.name.slice(1)}</b><div class="muted small">${x.info}</div>
     <button class="btn primary block" data-h="supp" data-z="${esc(x.z)}" style="margin-top:12px">Genommen</button></section>`;
@@ -108,8 +103,8 @@ export function heute(D) {
     <div class="list">${items.map((x) => `
       <div class="li${x.done ? ' done' : ''}"><span class="time">${x.t}</span>
         <div class="body"><b>${x.name}</b><div class="muted">${x.info}</div></div>
-        ${['training', 'fotos', 'wcheck'].includes(x.kind)
-          ? `<button class="btn ghost small" data-h="${x.kind}" aria-label="${{ fotos: 'Zu den Fotos', wcheck: 'Zum Check-in', training: 'Zum Training' }[x.kind]}">${ic('chev', 20)}</button>`
+        ${['training', 'fotos'].includes(x.kind)
+          ? `<button class="btn ghost small" data-h="${x.kind}" aria-label="${{ fotos: 'Zu den Fotos', training: 'Zum Training' }[x.kind]}">${ic('chev', 20)}</button>`
           : `<span class="check${x.done ? ' on' : ''}" role="checkbox" aria-checked="${x.done}" tabindex="0" aria-label="${x.name} erledigt" data-h="${x.kind}" ${x.no ? `data-no="${x.no}"` : ''} ${x.z ? `data-z="${esc(x.z)}"` : ''}>${ICON.check}</span>`}
       </div>`).join('')}
     </div>
@@ -148,7 +143,6 @@ export function heuteAktion(el, D, render, go) {
     inp.onkeydown = (ev) => { if (ev.key === 'Enter') save(inp); };
   }
   if (h === 'training') { trainingOeffnen(D); go('training'); }
-  if (h === 'wcheck') { go('mehr'); mehrSeite('wochencheck'); render(); return; }
   if (h === 'fotos') { go('fortschritt'); setTimeout(() => { const k = document.getElementById('fotoKarte'); if (k) k.scrollIntoView({ block: 'start' }); }, 50); }
   if (h === 'supp') {
     const X = (D.supps || []).filter((x) => x.zeit === el.dataset.z), vorher = X.map((x) => x.heute), an = !X.every((x) => x.heute);

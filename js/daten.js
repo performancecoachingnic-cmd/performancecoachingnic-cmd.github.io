@@ -20,7 +20,7 @@ export function leer() {
     settings: { kcal: 2200, p: 150, c: 230, f: 70, water_goal_ml: 3000, weigh_time: '07:00', photo_day: 7, photo_time: '10:15' },
     fotos: [], eigeneUeb: [],
     weight: { today: null, last: null },
-    profil: { sex: 'm', cm: null, alter: null, akt: 1.55, ziel: 'ab', tempo: 'normal', eigen: null },
+    profil: { sex: 'm', cm: null, alter: null, akt: 1.55, ziel: 'ab', tempo: 'normal', eigen: null, fett: 0.7 },
     water: [],
     plan: { today: 1, skipped: false, override: null, time: '17:30', name: '', others: [], days: [] },
     session: null, notes: {},
@@ -104,13 +104,12 @@ export function datenStart(D, aufNeu, aufAbgemeldet) {
   (async () => {
     try {
       await senden();   // erst eigene offene Änderungen los, dann Server-Stand übernehmen
-      if (lies(SCHLANGE, []).length) { datenStatus.fehler = 'offline'; return; }
+      if (lies(SCHLANGE, []).length) { datenStatus.fehler = 'offline'; melde(); return; }
       const vor = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
       const [s, bw, tage, ueb, sitz, notizen] = await Promise.all([anfrage('GET', 'settings?limit=1'), anfrage('GET', `bodyweight?day=gte.${vor}&order=day`),
         anfrage('GET', 'plan_days?order=plan_set,day_no'), anfrage('GET', 'plan_exercises?order=day_id,position'),
         anfrage('GET', 'sessions?select=id,day_id,day,started_at,finished_at&order=day,id'), anfrage('GET', 'exercise_notes?select=exercise,note')]);
-      [D.fotos, D.wochenChecks] = await Promise.all([anfrage('GET', 'progress_photos?select=id,day,week_start,pose,weight_kg&order=week_start.desc,id&limit=300'),
-        anfrage('GET', 'checkins?select=id,day,created_at,ratings,wants,summary&order=created_at.desc&limit=30')]);
+      D.fotos = await anfrage('GET', 'progress_photos?select=id,day,week_start,pose,weight_kg&order=week_start.desc,id&limit=300');   // Wochen-Check-in entfernt (Nic 04.12.2026), Daten bleiben in der Datenbank
       const ab = (sitz.find((x) => x.day >= vor) || {}).id || 0;
       const [essen, foods, drinks, plaene, meds, zyklen, medlog] = await Promise.all([...essenAbfragen(vor84()), ...suppsAbfragen()].map((q) => anfrage('GET', q)));
       const altZeilen = !(s[0] && s[0].app && s[0].app.essen_umgewandelt) && plaene.some((p) => p.kind !== 'v2') ? await anfrage('GET', essenAltplanAbfrage) : null;
