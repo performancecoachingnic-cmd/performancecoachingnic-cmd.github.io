@@ -15,7 +15,8 @@ if (/github\.io$/.test(location.hostname)) location.replace('https://ironlogapp.
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Iron Log">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- Nic 04.12.2026: „black“ statt „black-translucent“. Mit durchscheinender Statusleiste ist das App-Fenster unter iOS 26 um die Höhe der Statusleiste zu kurz (Streifen unten, schon beim Ladebildschirm). Mit „black“ beginnt das Fenster unter der Statusleiste und reicht bis ganz unten. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Iron Log</title>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/ui.css">
@@ -27,9 +28,8 @@ if (/github\.io$/.test(location.hostname)) location.replace('https://ironlogapp.
 (function () {
   var de = document.documentElement, maxH = 0, heilt = false;
   var app = function () { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; };
-  var soll = function () {   // volle Höhe: größte je gesehene, in der installierten App mindestens die Bildschirmhöhe
+  var soll = function () {   // volle Höhe: größte je gesehene (Tastatur verkleinert sie)
     var v = Math.max(window.innerHeight, de.clientHeight); maxH = Math.max(maxH, v);
-    if (app()) { var s = window.innerWidth < window.innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); if (s - v < 160) return Math.max(maxH, s); }
     return maxH;
   };
   function h() {
