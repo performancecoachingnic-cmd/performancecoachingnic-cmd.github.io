@@ -75,7 +75,8 @@ export function coach(D) {
 // Eingabe über der Leiste halten, Textfeld wächst mit, Verlauf nach unten scrollen
 export function coachNach() {
   const e = document.getElementById('cEingabe'), nav = document.getElementById('nav'), t = document.getElementById('c_text'); if (!e) return;
-  e.style.bottom = (nav ? nav.offsetHeight : 56) + 'px';
+  const app = document.querySelector('.app'), unten = app ? window.innerHeight - app.getBoundingClientRect().bottom : 0;
+  e.style.bottom = ((nav ? nav.offsetHeight : 56) + unten) + 'px';
   document.getElementById('main').style.paddingBottom = ((nav ? nav.offsetHeight : 56) + e.offsetHeight + 16) + 'px';
   t.oninput = () => { t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; };
   t.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); document.querySelector('[data-h=csend]').click(); } };
