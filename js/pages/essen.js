@@ -49,12 +49,8 @@ export function essen(D) {
   const offen = ms.filter((m) => !m.eaten && !m.skipped).length;
   const pl = ePlan(D);
   return `
-  <section class="card key">
-    <div class="card-h"><h2>Essensplan</h2><span class="meta">${D.mealPlans.list.length} ${D.mealPlans.list.length === 1 ? 'Plan' : 'Pläne'}</span></div>
-    <button class="li" data-h="plaene" style="width:100%;text-align:left;background:none;border:0;padding:0">
-      <div class="body"><b style="font-size:17px">${pl ? esc(pl.name) : 'Ohne Plan'}</b><div class="muted">${pl ? `${fmt(pl.ziel.kcal)} kcal · P ${pl.ziel.p} · C ${pl.ziel.c} · F ${pl.ziel.f} · 7 Tage · ${eProTag(pl)} Mahlzeiten/Tag` : `Du trackst frei · Grundziel ${fmt(D.settings.kcal)} kcal`}</div></div>${ic('chev', 20)}</button>
-    <div class="btns" style="margin-top:12px"><button class="btn" data-h="plaene">Plan wechseln</button><button class="btn primary" data-h="pneu">${ic('plus', 18)} Neuer Plan</button></div>
-  </section>
+  <button class="e-planzeile" data-h="plaene" id="ePlanZeile" aria-label="Essensplan wechseln oder neu anlegen">
+    <span class="muted">Plan</span><b>${pl ? esc(pl.name) : 'Ohne Plan'}</b><span class="e-planzeile-r">Ändern ${ic('chev', 14)}</span></button>
 
   <section class="card">
     <div class="card-h"><h2>Heute</h2><span class="meta">${open >= 0 ? 'offen' : 'drüber'} <b class="tab">${fmt(Math.abs(open))}</b> kcal</span></div>
@@ -95,15 +91,15 @@ export function essen(D) {
       </div>`).join('')}</div>` : '<div class="muted small">Noch nichts außerhalb des Plans eingetragen.</div>'}
   </section>
 
-  <section class="card">
-    <div class="card-h"><h2>Woche</h2><span class="meta">Ziel ${fmt(g.kcal)} kcal · ${g.p} g P</span></div>
-    ${eWoche(D)}
-  </section>
-
   ${ePlan(D) ? `<section class="card"><button class="btn block" data-h="einkauf" style="justify-content:space-between">
     <span class="row">${ic('cart', 20)}<span>Einkaufsliste · 7 Tage</span></span><span class="muted small">${eEinkauf(ePlan(D)).anzahl} Positionen ${ic('chev', 16)}</span></button></section>` : ''}`;
 }
 
+// Wochenübersicht steht seit 04.12.2026 unter Fortschritt (Nic)
+export function essenWocheKarte(D) { const g = eZiel(D); return `<section class="card">
+    <div class="card-h"><h2>Essen diese Woche</h2><span class="meta">Ziel ${fmt(g.kcal)} kcal · ${g.p} g P</span></div>
+    ${eWoche(D)}
+  </section>`; }
 function eWoche(D) {
   const g = eZiel(D), today = tagesSumme(D);
   const days = D.week.map((w, i) => i === D.week.length - 1 ? { ...w, kcal: today.kcal, p: today.p, heute: true } : w);

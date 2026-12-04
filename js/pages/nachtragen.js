@@ -15,48 +15,46 @@ const nGewicht = (D, vor) => D.verlauf.gewicht.find((x) => x.d === nIso(vor));
 // Woche im Trainingsverlauf (letzter Eintrag = laufende Woche Mo–So)
 const nWoche = (D, vor) => { const heute = new Date(); const mo = (heute.getDay() + 6) % 7; const w = vor <= mo ? 0 : Math.ceil((vor - mo) / 7); const T = D.verlauf.training; return T.length - 1 - w >= 0 ? T[T.length - 1 - w] : null; };
 
+// Aufbau (Nic 04.12.2026, „komplett unübersichtlich“): Tag wählen, dann eine kurze Liste. Jede Zeile öffnet ein Blatt.
+const nWert = (l, w, h, offen) => `<button class="li pick" data-h="${h}" style="width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;cursor:pointer">
+  <div class="body"><b>${l}</b></div><span class="${offen ? 'muted' : ''}" style="font-variant-numeric:tabular-nums">${w}</span>${ic('chev', 16)}</button>`;
+function nSuppsHeute(D) { const S = (D.supps || []).filter((x) => (x.woche || []).length - nVor >= 0); return { S, an: S.filter((x) => !!x.woche[x.woche.length - nVor]).length }; }
 export function nachtragen(D) {
-  const T = nTag(D, nVor), g = nGewicht(D, nVor), e = nEssen(D, nVor), S = D.supps || [];
-  const chips = Array.from({ length: 7 }, (_, i) => i + 1).map((v) => `<button class="chip${v === nVor ? ' on' : ''}" data-h="nvor" data-v="${v}">${v === 1 ? 'Gestern' : nTxt(v)}</button>`).join('');
-  const minD = nIso(N_MAX), maxD = nIso(1);
-  const sIdx = (x) => (x.woche || []).length - nVor;   // woche = die Tage vor heute, ältester zuerst
+  const T = nTag(D, nVor), g = nGewicht(D, nVor), e = nEssen(D, nVor), sp = nSuppsHeute(D);
+  const chips = Array.from({ length: 7 }, (_, i) => i + 1).map((v) => `<button class="chip${v === nVor ? ' on' : ''}" data-h="nvor" data-v="${v}" style="flex:none">${v === 1 ? 'Gestern' : nTxt(v)}</button>`).join('');
   return `<section class="card">
-    <div class="card-h"><h2>Tag wählen</h2><span class="meta">bis ${N_MAX} Tage zurück</span></div>
-    <div class="row" style="gap:6px;flex-wrap:wrap">${chips}</div>
-    <div class="field" style="margin-top:10px;max-width:60%"><label for="n_datum">Anderes Datum</label><input id="n_datum" class="input" type="date" lang="de" min="${minD}" max="${maxD}" value="${nIso(nVor)}" data-tc="ndatum"></div>
+    <div class="card-h"><h2>Welcher Tag?</h2><label class="btn ghost small" style="position:relative;overflow:hidden">${ic('pen', 14)} Datum<input type="date" lang="de" min="${nIso(N_MAX)}" max="${nIso(1)}" value="${nIso(nVor)}" data-tc="ndatum" aria-label="Anderes Datum" style="position:absolute;inset:0;opacity:0"></label></div>
+    <div class="row" style="gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px">${chips}</div>
   </section>
-  <div class="small muted" style="margin:0 4px 8px"><b style="color:var(--text)">${nTxt(nVor, true)}</b></div>
-
   <section class="card">
-    <div class="card-h"><h2>Gewicht</h2><span class="meta">${g ? `${fmt(zuAnz(g.kg), 1)} ${eh()} eingetragen` : 'nicht eingetragen'}</span></div>
-    <div class="row" style="gap:8px"><input id="n_kg" class="input" inputmode="decimal" placeholder="${eh()}" value="${g ? fmt(zuAnz(g.kg), 1) : ''}" style="flex:1"><button class="btn primary" data-h="nkg" style="flex:1">${g ? 'Ändern' : 'Speichern'}</button></div>
-  </section>
-
-  <section class="card">
-    <div class="card-h"><h2>Essen</h2><span class="meta">${e ? `${fmt(e.kcal)} kcal · ${e.p} g Protein` : 'nichts erfasst'}</span></div>
-    ${T.essen.length ? `<div class="list">${T.essen.map((x, i) => `<div class="li"><div class="body"><b>${esc(x.name)}</b><div class="muted">${fmt(x.kcal)} kcal · P ${x.p} · C ${x.c} · F ${x.f}</div></div><button class="btn ghost small" data-h="nessdel" data-i="${i}" aria-label="${esc(x.name)} löschen">${ic('x', 16)}</button></div>`).join('')}</div>` : '<div class="small muted">Noch nichts nachgetragen.</div>'}
-    <button class="btn block" data-h="nessneu" style="margin-top:10px">${ic('plus', 16)} Essen nachtragen</button>
-  </section>
-
-  <section class="card">
-    <div class="card-h"><h2>Training</h2><span class="meta">${T.training ? 'nachgetragen' : ''}</span></div>
-    ${T.training ? `<b>${esc(T.training.name)}</b><div class="small muted">${T.training.saetze} Sätze · ${T.training.uebungen.map((u) => esc(u)).join(', ')}</div>
-      <button class="btn block" data-h="ntrdel" style="margin-top:10px">Training entfernen</button>`
-    : `<div class="small muted">Kein Training eingetragen.</div><button class="btn block" data-h="ntrneu" style="margin-top:10px">${ic('plus', 16)} Training nachtragen</button>`}
-  </section>
-
-  <section class="card">
-    <div class="card-h"><h2>Wasser</h2><span class="meta">${T.wasser ? `${fmt(T.wasser / 1000, 2)} l` : 'nicht eingetragen'}</span></div>
-    <div class="row" style="gap:8px"><input id="n_wasser" class="input" inputmode="decimal" placeholder="Liter" value="${T.wasser ? fmt(T.wasser / 1000, 2) : ''}" style="flex:1"><button class="btn primary" data-h="nwasser" style="flex:1">Speichern</button></div>
-  </section>
-
-  ${S.length ? `<section class="card">
-    <div class="card-h"><h2>Supplements</h2></div>
-    ${S.map((x) => { const i = sIdx(x), an = i >= 0 && !!(x.woche || [])[i]; return i < 0 ? '' : `<div class="li">
-      <span class="check${an ? ' on' : ''}" role="checkbox" aria-checked="${an}" tabindex="0" aria-label="${esc(x.name)} genommen" data-h="nsupp" data-id="${x.id}">${ic('check')}</span>
-      <div class="body"><b>${esc(x.name)}</b> <span class="muted">${esc(x.menge)}</span></div></div>`; }).join('') || '<div class="small muted">Für diesen Tag gibt es keinen Supplement-Verlauf.</div>'}
-  </section>` : ''}`;
+    <div class="card-h"><h2>${nTxt(nVor, true)}</h2></div>
+    <div class="small muted" style="margin:-4px 0 6px">Antippen, was du ergänzen oder ändern willst.</div>
+    <div class="list">
+      ${nWert('Gewicht', g ? `${fmt(zuAnz(g.kg), 1)} ${eh()}` : '–', 'nkgblatt', !g)}
+      ${nWert('Essen', e && e.kcal ? `${fmt(e.kcal)} kcal` : '–', 'nessblatt', !(e && e.kcal))}
+      ${nWert('Training', T.training ? esc(T.training.name.replace(/^Tag \d+: /, '')) : '–', T.training ? 'ntrblatt' : 'ntrneu', !T.training)}
+      ${nWert('Wasser', T.wasser ? `${fmt(T.wasser / 1000, T.wasser % 100 ? 2 : 1)} l` : '–', 'nwasserblatt', !T.wasser)}
+      ${sp.S.length ? nWert('Supplements', `${sp.an} von ${sp.S.length}`, 'nsuppblatt', !sp.an) : ''}
+    </div>
+  </section>`;
 }
+const nBlattKg = (D) => { const g = nGewicht(D, nVor); sheet(`<h2>Gewicht</h2><div class="muted small">${nTxt(nVor, true)}</div>
+  <div class="row" style="gap:8px;margin-top:12px"><input id="n_kg" class="input" inputmode="decimal" placeholder="${eh()}" value="${g ? fmt(zuAnz(g.kg), 1) : ''}" style="flex:1"><button class="btn primary" data-h="nkg" style="flex:1">Speichern</button></div>`); };
+const nBlattWasser = (D) => { const T = nTag(D, nVor); sheet(`<h2>Wasser</h2><div class="muted small">${nTxt(nVor, true)}</div>
+  <div class="row" style="gap:8px;margin-top:12px"><input id="n_wasser" class="input" inputmode="decimal" placeholder="Liter" value="${T.wasser ? fmt(T.wasser / 1000, 2) : ''}" style="flex:1"><button class="btn primary" data-h="nwasser" style="flex:1">Speichern</button></div>`); };
+const nBlattEssen = (D) => { const T = nTag(D, nVor), e = nEssen(D, nVor); sheet(`<h2>Essen</h2><div class="muted small">${nTxt(nVor, true)}${e && e.kcal ? ` · ${fmt(e.kcal)} kcal · ${e.p} g Protein` : ''}</div>
+  ${T.essen.length ? `<div class="list" style="margin-top:8px">${T.essen.map((x, i) => `<div class="li"><div class="body"><b>${esc(x.name)}</b><div class="muted">${fmt(x.kcal)} kcal · P ${x.p} · C ${x.c} · F ${x.f}</div></div><button class="btn ghost small" data-h="nessdel" data-i="${i}" aria-label="${esc(x.name)} löschen">${ic('x', 16)}</button></div>`).join('')}</div>` : ''}
+  <div class="field" style="margin-top:12px"><label for="ne_n">Was?</label><input id="ne_n" class="input" placeholder="z. B. Pizza Margherita"></div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px">${[['kcal', 'kcal'], ['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fett']].map(([k, l]) => `<div class="field"><label for="ne_${k}">${l}</label><input id="ne_${k}" class="input" inputmode="numeric"></div>`).join('')}</div>
+  <div class="btns" style="margin-top:16px"><button class="btn" data-close>Fertig</button><button class="btn primary" data-h="nesssave">Hinzufügen</button></div>`); };
+const nBlattTraining = (D) => { const T = nTag(D, nVor); sheet(`<h2>${esc(T.training.name)}</h2><div class="muted small">${nTxt(nVor, true)} · ${T.training.saetze} Sätze</div>
+  <div class="small" style="margin-top:8px">${T.training.uebungen.map((u) => esc(u)).join(' · ')}</div>
+  <div class="btns" style="margin-top:16px"><button class="btn" data-close>Schließen</button><button class="btn" data-h="ntrdel" style="color:var(--bad)">Entfernen</button></div>`); };
+const nBlattSupps = (D) => { const { S } = nSuppsHeute(D); sheet(`<h2>Supplements</h2><div class="muted small">${nTxt(nVor, true)} · antippen = genommen</div>
+  <div class="list" style="margin-top:8px">${S.map((x) => { const an = !!x.woche[x.woche.length - nVor]; return `<div class="li" data-h="nsupp" data-id="${x.id}" style="cursor:pointer">
+    <span class="check${an ? ' on' : ''}" role="checkbox" aria-checked="${an}" tabindex="0" aria-label="${esc(x.name)} genommen">${ic('check')}</span>
+    <div class="body"><b>${esc(x.name)}</b> <span class="muted">${esc(x.menge || '')}</span></div></div>`; }).join('')}</div>
+  <button class="btn block" data-close style="margin-top:14px">Fertig</button>`); };
 
 // Training nachtragen: erst Tag aus dem Plan, dann Sätze (vorgefüllt mit dem letzten Mal)
 function nTrSheet(D) {
@@ -83,25 +81,26 @@ export function nachtragenAenderung(el, D, render) {
 export function nachtragenAktion(el, D, render) {
   const h = el.dataset.h, T = nTag(D, nVor);
   if (h === 'nvor') { nVor = +el.dataset.v; render(); }
+  if (h === 'nkgblatt') nBlattKg(D);
+  if (h === 'nwasserblatt') nBlattWasser(D);
+  if (h === 'nessblatt' || h === 'nessneu') nBlattEssen(D);
+  if (h === 'ntrblatt') nBlattTraining(D);
+  if (h === 'nsuppblatt') nBlattSupps(D);
   if (h === 'nkg') {
     const inp = document.getElementById('n_kg'), a = parseFloat(inp.value.replace(',', '.')), kg = Math.round(vonAnz(a) * 100) / 100;
     if (!(kg > 20 && kg < 400)) { toast(`Bitte ein Gewicht in ${eh()} eintragen`); inp.focus(); return; }
     const L = D.verlauf.gewicht, g = nGewicht(D, nVor), alt = g ? g.kg : null;
     if (g) g.kg = kg; else { L.push({ d: nIso(nVor), kg }); L.sort((x, y) => x.d.localeCompare(y.d)); }
-    render(); toast(`${fmt(a, 1)} ${eh()} für ${nTxt(nVor)} gespeichert`, () => { const x = nGewicht(D, nVor); if (alt == null) L.splice(L.indexOf(x), 1); else x.kg = alt; }, render);
+    closeSheet(); render(); toast(`${fmt(a, 1)} ${eh()} für ${nTxt(nVor)} gespeichert`, () => { const x = nGewicht(D, nVor); if (alt == null) L.splice(L.indexOf(x), 1); else x.kg = alt; }, render);
   }
-  if (h === 'nessneu') sheet(`<h2>Essen nachtragen</h2><div class="muted small">${nTxt(nVor, true)}</div>
-    <div class="field" style="margin-top:12px"><label for="ne_n">Was?</label><input id="ne_n" class="input" placeholder="z. B. Pizza Margherita"></div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px">${[['kcal', 'kcal'], ['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fett']].map(([k, l]) => `<div class="field"><label for="ne_${k}">${l}</label><input id="ne_${k}" class="input" inputmode="numeric"></div>`).join('')}</div>
-    <div class="btns" style="margin-top:16px"><button class="btn" data-close>Abbrechen</button><button class="btn primary" data-h="nesssave">Speichern</button></div>`);
   if (h === 'nesssave') {
     const n = document.getElementById('ne_n').value.trim(), z = (k) => Math.max(0, Math.round(+document.getElementById('ne_' + k).value.replace(',', '.') || 0));
     const x = { name: n || 'Essen', kcal: z('kcal'), p: z('p'), c: z('c'), f: z('f') };
     if (!x.kcal) { document.getElementById('ne_kcal').focus(); return; }
     const e = nEssen(D, nVor); T.essen.push(x); if (e) { e.kcal += x.kcal; e.p += x.p; }
-    closeSheet(); render(); toast(`${x.name} nachgetragen`, () => { T.essen.splice(T.essen.indexOf(x), 1); if (e) { e.kcal -= x.kcal; e.p -= x.p; } }, render);
+    render(); nBlattEssen(D); toast(`${x.name} nachgetragen`, () => { T.essen.splice(T.essen.indexOf(x), 1); if (e) { e.kcal -= x.kcal; e.p -= x.p; } }, render);
   }
-  if (h === 'nessdel') { const i = +el.dataset.i, x = T.essen[i], e = nEssen(D, nVor); T.essen.splice(i, 1); if (e) { e.kcal -= x.kcal; e.p -= x.p; } render();
+  if (h === 'nessdel') { const i = +el.dataset.i, x = T.essen[i], e = nEssen(D, nVor); T.essen.splice(i, 1); if (e) { e.kcal -= x.kcal; e.p -= x.p; } render(); nBlattEssen(D);
     toast(`${x.name} gelöscht`, () => { T.essen.splice(i, 0, x); if (e) { e.kcal += x.kcal; e.p += x.p; } }, render); }
   if (h === 'ntrneu') { nTr = { day: null }; nTrSheet(D); }
   if (h === 'ntrtag') { nTr.day = +el.dataset.no; nTrSheet(D); }
@@ -114,12 +113,12 @@ export function nachtragenAktion(el, D, render) {
     if (neu) { if (wo) { wo[0] += 1; wo[1] += saetze.length; } D.einheitenGesamt = (D.einheitenGesamt || 0) + 1; }
     closeSheet(); render(); toast(`Training ${nTxt(nVor)} nachgetragen`, neu ? () => { if (T.training.id) (D.sitzWeg ||= []).push(T.training.id); T.training = null; D.einheitenGesamt--; if (wo) { wo[0] -= 1; wo[1] -= saetze.length; } } : null, render);
   }
-  if (h === 'ntrdel') { const alt = T.training, wo = nWoche(D, nVor); T.training = null; if (alt.id) (D.sitzWeg ||= []).push(alt.id); D.einheitenGesamt--; if (wo) { wo[0] -= 1; wo[1] -= alt.saetze; } render();
+  if (h === 'ntrdel') { const alt = T.training, wo = nWoche(D, nVor); T.training = null; if (alt.id) (D.sitzWeg ||= []).push(alt.id); D.einheitenGesamt--; if (wo) { wo[0] -= 1; wo[1] -= alt.saetze; } closeSheet(); render();
     toast('Training entfernt', () => { T.training = alt; D.sitzWeg = (D.sitzWeg || []).filter((x) => x !== alt.id); D.einheitenGesamt++; if (wo) { wo[0] += 1; wo[1] += alt.saetze; } }, render); }
   if (h === 'nwasser') {
     const inp = document.getElementById('n_wasser'), l = parseFloat(inp.value.replace(',', '.'));
     if (!(l >= 0 && l < 15)) { toast('Bitte Liter eintragen, z. B. 3,5'); inp.focus(); return; }
-    const alt = T.wasser; T.wasser = Math.round(l * 1000); render(); toast(`${fmt(l, 2)} l gespeichert`, () => { T.wasser = alt; }, render);
+    const alt = T.wasser; T.wasser = Math.round(l * 1000); closeSheet(); render(); toast(`${fmt(l, 2)} l gespeichert`, () => { T.wasser = alt; }, render);
   }
-  if (h === 'nsupp') { const x = (D.supps || []).find((y) => String(y.id) === el.dataset.id), i = x.woche.length - nVor; x.woche[i] = x.woche[i] ? 0 : 1; render(); }
+  if (h === 'nsupp') { const x = (D.supps || []).find((y) => String(y.id) === el.dataset.id), i = x.woche.length - nVor; x.woche[i] = x.woche[i] ? 0 : 1; render(); nBlattSupps(D); }
 }

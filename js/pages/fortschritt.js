@@ -6,6 +6,7 @@ import { koerper3d } from '../koerper3d.js';
 import { k3Teilname } from '../data/muskelnamen.js';
 import { musAus, heuteIso } from '../daten_training.js';
 import { fotoKarte, fotoNach, fotoAktion } from '../fotos.js';
+import { essenWocheKarte } from './essen.js';
 
 const FS_MUSKEL = { chest: 'Brust', 'upper-back': 'Rücken', 'lower-back': 'Unterer Rücken', trapezius: 'Nacken', deltoids: 'Schultern', biceps: 'Bizeps', triceps: 'Trizeps', forearm: 'Unterarme', quadriceps: 'Beine vorn', hamstring: 'Beine hinten', gluteal: 'Gesäß', adductors: 'Adduktoren', calves: 'Waden', abs: 'Bauch', obliques: 'Seitlicher Bauch', neck: 'Hals', tibialis: 'Schienbein' };
 let fsBereich = 28, fsDetail = null, fsUebung = null;   // Zeitraum in Tagen (28 / 84 / 0 = alles), offene Detailseite
@@ -320,6 +321,7 @@ export function fortschritt(D) {
     ${zeile('Kalorien', fmt(kcal) + ' kcal', fmt(S.kcal), Math.abs(kcal - S.kcal) <= S.kcal * 0.05, kTage)}
     ${zeile('Protein', fmt(prot) + ' g', S.p + ' g', prot >= S.p * 0.95, pTage)}
   </section>` : leerK('Kalorien und Protein', '<b>Noch nichts gegessen eingetragen</b>Sobald du Essen trackst, siehst du hier deinen Schnitt.')}
+  ${essenWocheKarte(D)}
   ${hatT ? `<section class="card">
     <div class="card-h"><h2>Training</h2><button class="btn ghost small" data-h="fdetail" data-a="training">8 Wochen · Details ${ic('chev', 14)}</button></div>
     <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">

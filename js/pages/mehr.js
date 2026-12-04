@@ -5,7 +5,7 @@ import { eRechnerHtml, eRechnerBinden } from './essen.js';
 import { UEB } from '../data/uebungen.js';
 import { MEDAILLE } from '../data/medaillen.js';
 import { bibliothek, bibliothekNach, bibliothekAktion } from './bibliothek.js';
-import { coach, coachAktion } from './coach.js';
+import { coach, coachAktion, coachKopf, coachNach } from './coach.js';
 import { dsFaellig } from '../daten_supps.js';
 import { abmelden } from './login.js';
 import { tourZuruecksetzen } from './tour.js';
@@ -47,6 +47,8 @@ function mRangSeite(D) {
   </section>
   <div class="small muted" style="margin:0 4px">Jede beendete Trainingseinheit zählt. Nachgetragene Einheiten zählen mit.</div>`;
 }
+// Kleine Medaille oben in der Kopfzeile (Nic 04.12.2026), Tipp öffnet den Rang
+export const medailleKlein = (D) => { const rg = mRang(D.einheitenGesamt || 0); return `<button class="top-med" data-rang aria-label="Rang ${rg.name}, öffnen"><img src="${MEDAILLE[rg.name.toLowerCase()]}" alt=""></button>`; };
 const mRang = (n) => { let r = M_RAENGE[0], nx = null; for (const [ab, name] of M_RAENGE) { if (n >= ab) r = [ab, name]; else if (!nx) nx = [ab, name]; } return { name: r[1], naechster: nx }; };
 
 const M_GRUPPEN = (D) => {
@@ -71,6 +73,7 @@ const M_GRUPPEN = (D) => {
 };
 
 export function mehrKopf(D) {
+  if (mSeite === 'ki') return coachKopf();
   if (mSeite) { const z = M_GRUPPEN(D).flatMap((g) => g[1]).find((x) => x[0] === mSeite); return { title: z ? z[2] : 'Mehr', sub: 'Mehr', right: `<button class="right" data-h="mzurueck" aria-label="Zurück zu Mehr">‹ Mehr</button>` }; }
   return { title: 'Mehr', sub: 'Ziele, Einträge, Extras, Einstellungen' };
 }
@@ -269,7 +272,7 @@ export function mehrAenderung(el, D, render) {
   if (k === 'train_time' && /^\d\d:\d\d$/.test(v)) setze(D.plan, 'time', v, `Training um ${v}`);
 }
 
-export function mehrNach(D, render) { if (mSeite === 'ziele' && mZ) mZieleBinden(D, render); if (mSeite === 'bibliothek') bibliothekNach(); }
+export function mehrNach(D, render) { if (mSeite === 'ziele' && mZ) mZieleBinden(D, render); if (mSeite === 'bibliothek') bibliothekNach(); if (mSeite === 'ki') coachNach(); }
 
 export function mehr(D) {
   if (mSeite === 'ziele') { if (!mZ) mZ = { ziel: { ...D.settings }, r: { kg: D.weight.today || D.weight.last || 80, ...D.profil } }; return mZiele(D); }

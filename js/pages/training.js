@@ -39,9 +39,14 @@ const rows = (D, e) => (D.session && D.session.sets[e.name]) || [];
 const total = (D, e) => Math.max(e.sets + ((D.session && D.session.extra[e.name]) || 0), rows(D, e).length, 1);
 
 // ---------- Kopf ----------
+// Unterzeile: Planname und was heute dran ist (Nic 04.12.2026: „Runde mit 6 Tagen“ war unklar)
+function trKopfSub(D) {
+  const d = dayOf(D, heuteTagNr(D)), heute = D.plan.skipped ? 'heute frei' : !d ? '' : d.rest_day ? 'heute Ruhetag' : `heute Tag ${d.no}: ${esc(d.name)}`;
+  return [D.plan.name ? esc(D.plan.name) : '', heute].filter(Boolean).join(' · ');
+}
 export function trainingKopf(D) {
   if (PUI.on) return planKopf(D);
-  if (UI.day == null) return { title: 'Training', sub: D.plan.days.length ? `Runde mit ${D.plan.days.length} Tagen` : 'Noch kein Plan' };
+  if (UI.day == null) return { title: 'Training', sub: D.plan.days.length ? trKopfSub(D) : 'Noch kein Plan' };
   const d = dayOf(D, UI.day), s = D.session && D.session.day === d.no ? D.session : null;
   const n = s ? Object.values(s.sets).flat().filter((x) => !x.skip).length : 0, all = d.ex.reduce((a, e) => a + e.sets, 0);
   return {

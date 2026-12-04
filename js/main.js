@@ -5,7 +5,7 @@ import { leer, datenStart, datenMerken, datenLoeschenLokal } from './daten.js';
 import { heute, heuteKopf, heuteAktion } from './pages/heute.js';
 import { essen, essenKopf, essenAktion } from './pages/essen.js';
 import { training, trainingKopf, trainingAktion, trainingAenderung, trainingNach } from './pages/training.js';
-import { mehr, mehrKopf, mehrAktion, mehrNach, mehrAenderung, themaSetzen, mehrSeite, mehrAktuell } from './pages/mehr.js';
+import { mehr, mehrKopf, mehrAktion, mehrNach, mehrAenderung, themaSetzen, mehrSeite, mehrAktuell, medailleKlein } from './pages/mehr.js';
 import { tourStart, tourGesehen, tourLaeuft, tourBereiche } from './pages/tour.js';
 import { PUI } from './pages/plan.js';
 import { angemeldet, loginView, loginNach, loginAktion } from './pages/login.js';
@@ -33,8 +33,9 @@ function render() {
   top.hidden = false; nav.hidden = false; main.classList.remove('login');
   datenLos();
   const s = SEITEN[tab], k = s.kopf(D);
-  document.getElementById('top').innerHTML = `<div><h1>${k.title}</h1><div class="sub">${k.sub || ''}</div></div>${k.right || ''}`;
-  document.getElementById('main').innerHTML = s.view(D);
+  top.innerHTML = `${k.html || `<div class="top-l"><h1>${k.title}</h1><div class="sub">${k.sub || ''}</div></div>`}<div class="top-r">${k.right || ''}${medailleKlein(D)}</div>`;
+  main.style.paddingBottom = '';
+  main.innerHTML = s.view(D);
   if (s.nach) s.nach(D, render);
   if (echt()) datenMerken(D);
   bereichTour();
@@ -42,8 +43,8 @@ function render() {
     .map(([id, l]) => `<button class="${tab === id || (id === 'mehr' && tab === 'fortschritt') ? 'on' : ''}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${ICON[id]}<span>${l}</span></button>`).join('');
 }
 const go = (t) => { document.getElementById('top').classList.remove('weg'); tab = t; if (t === 'mehr') mehrSeite(null); render(); window.scrollTo(0, 0); };
-// Tour (nach erster Anmeldung oder aus den Einstellungen); am Ende auf Wunsch direkt zu „Ziele und Rechner“
-const tour = () => tourStart(go, (ziele) => { if (ziele) { go('mehr'); mehrSeite('ziele'); render(); } else go('heute'); });
+// Tour (nach erster Anmeldung oder aus den Einstellungen); führt durch alle Reiter, am Ende zurück zu Heute
+const tour = () => tourStart(go, () => go('heute'));
 window.ironlogTour = tour;
 // Mini-Tour je Bereich beim ersten Öffnen (Nic 04.12.2026), erst nach der Start-Tour
 const bereichJetzt = () => (tab === 'mehr' ? (mehrAktuell() || 'mehr') : tab === 'training' && PUI.on ? 'plan' : tab);
@@ -59,6 +60,7 @@ function bereichTour() {
 document.addEventListener('click', (ev) => {
   const l = ev.target.closest('[data-l]'); if (l && !angemeldet()) return loginAktion(l, (neu) => { go('heute'); if (neu || !tourGesehen()) tour(); }, render);
   const t = ev.target.closest('[data-tab]'); if (t) return go(t.dataset.tab);
+  if (ev.target.closest('[data-rang]')) { go('mehr'); mehrSeite('rang'); render(); return; }
   const a = ev.target.closest(tab === 'training' ? '[data-t]' : '[data-h]'); if (a && SEITEN[tab].aktion) SEITEN[tab].aktion(a, D, render, go);
 });
 document.addEventListener('change', (ev) => { if (ev.target.dataset.tc && SEITEN[tab].aenderung) SEITEN[tab].aenderung(ev.target, D, render); });

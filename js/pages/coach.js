@@ -44,33 +44,48 @@ function cBeispiel(D, frage) {
   return { text, vorschlag, beispiel: true };
 }
 
+// Aussehen wie ein Messenger (Nic 04.12.2026): oben der Kontakt, darunter der Verlauf, unten die Eingabe
 const cBlase = (m, i) => m.rolle === 'du'
-  ? `<div style="display:flex;justify-content:flex-end;margin:8px 0"><div style="max-width:82%;padding:10px 13px;border-radius:16px 16px 4px 16px;background:var(--accent);color:var(--accent-text);white-space:pre-wrap">${esc(m.text)}</div></div>`
-  : `<div style="display:flex;gap:8px;margin:8px 0;align-items:flex-start"><span style="width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)">${ic('funke', 16)}</span>
-    <div style="max-width:82%"><div style="padding:10px 13px;border-radius:16px 16px 16px 4px;background:var(--bg);white-space:pre-wrap">${esc(m.text)}</div>
-    ${m.vorschlag ? `<div class="card" style="margin:6px 0 0;padding:10px 12px;border:1px solid var(--accent)"><div class="small muted">Vorschlag</div><b>${esc(m.vorschlag.titel)}</b>
-      <div class="row" style="gap:8px;margin-top:8px">${m.vorschlag.status ? `<span class="small muted">${m.vorschlag.status === 'ja' ? 'Übernommen' : 'Abgelehnt'}</span>` : `<button class="btn primary" data-h="cja" data-i="${i}">Übernehmen</button><button class="btn" data-h="cnein" data-i="${i}">Nein</button>`}</div></div>` : ''}
-    ${m.beispiel ? '<div class="small muted" style="margin:4px 2px 0">Beispielantwort: Server noch nicht verbunden.</div>' : ''}</div></div>`;
+  ? `<div class="c-zeile du"><div class="c-blase du">${esc(m.text)}</div></div>`
+  : `<div class="c-zeile"><div style="max-width:84%"><div class="c-blase">${esc(m.text)}</div>
+    ${m.vorschlag ? `<div class="c-vorschlag"><div class="small muted">Vorschlag</div><b>${esc(m.vorschlag.titel)}</b>
+      <div class="row" style="gap:8px;margin-top:8px">${m.vorschlag.status ? `<span class="small muted">${m.vorschlag.status === 'ja' ? 'Übernommen' : 'Abgelehnt'}</span>` : `<button class="btn primary small" data-h="cja" data-i="${i}">Übernehmen</button><button class="btn small" data-h="cnein" data-i="${i}">Nein</button>`}</div></div>` : ''}
+    ${m.beispiel ? '<div class="small muted" style="margin:4px 4px 0">Beispielantwort: Server noch nicht verbunden.</div>' : ''}</div></div>`;
+const C_FRAGEN = ['Warum geht mein Gewicht nicht runter?', 'Wie viel Protein fehlt mir heute noch?', 'Was esse ich heute Abend?', 'Soll ich beim Training steigern?'];
+
+export function coachKopf() {
+  return { html: `<div class="c-kopf"><button class="c-zurueck" data-h="mzurueck" aria-label="Zurück zu Mehr">‹</button>
+    <span class="c-bild">${ic('funke', 20)}</span><div><b>KI-Coach</b><small>${cWartet ? 'schreibt …' : 'online · kennt deine Zahlen'}</small></div></div>` };
+}
 
 export function coach(D) {
   const L = cLaden();
-  return `<section class="card" id="cChat">
-    ${L.length ? L.map(cBlase).join('') : `<div class="empty" style="padding:18px 6px"><b>Frag deinen Coach</b>Er kennt deine Ziele, dein Gewicht, dein Training und dein Essen. Antwortet kurz und direkt. Ändert nichts ohne dein „Übernehmen“.</div>`}
-    ${cWartet ? `<div class="small muted" style="margin:8px 38px">Coach schreibt …</div>` : ''}
-  </section>
-  <section class="card" style="position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:2">
-    <div class="row" style="gap:8px;align-items:flex-end">
-      <textarea id="c_text" class="input" rows="2" style="flex:1" placeholder="z. B. Warum geht mein Gewicht nicht runter?" ${cWartet ? 'disabled' : ''}></textarea>
-      <button class="btn primary" data-h="csend" ${cWartet ? 'disabled' : ''} aria-label="Senden">${ic('chev', 18)}</button>
-    </div>
-    ${L.length ? '<button class="btn small" style="margin-top:8px" data-h="cleer">Verlauf löschen</button>' : ''}
-  </section>`;
+  return `<div class="c-chat" id="cChat">
+    ${L.length ? '<button class="c-leer" data-h="cleer">Verlauf löschen</button>' : ''}
+    <div class="c-zeile"><div class="c-blase">Hi! Ich kenne deine Ziele, dein Gewicht, dein Training und dein Essen. Frag mich einfach. Ich ändere nichts ohne dein „Übernehmen“.</div></div>
+    ${L.length ? '' : `<div class="c-fragen">${C_FRAGEN.map((f) => `<button class="chip" data-h="cfrage" data-t="${esc(f)}">${esc(f)}</button>`).join('')}</div>`}
+    ${L.map(cBlase).join('')}
+    ${cWartet ? '<div class="c-zeile"><div class="c-blase c-tippt"><i></i><i></i><i></i></div></div>' : ''}
+  </div>
+  <div class="c-eingabe" id="cEingabe">
+    <textarea id="c_text" class="input" rows="1" placeholder="Nachricht" ${cWartet ? 'disabled' : ''}></textarea>
+    <button class="c-senden" data-h="csend" ${cWartet ? 'disabled' : ''} aria-label="Senden"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M3 20.5 21 12 3 3.5l.01 6.6L15 12 3.01 13.9z"/></svg></button>
+  </div>`;
+}
+// Eingabe über der Leiste halten, Textfeld wächst mit, Verlauf nach unten scrollen
+export function coachNach() {
+  const e = document.getElementById('cEingabe'), nav = document.getElementById('nav'), t = document.getElementById('c_text'); if (!e) return;
+  e.style.bottom = (nav ? nav.offsetHeight : 56) + 'px';
+  document.getElementById('main').style.paddingBottom = ((nav ? nav.offsetHeight : 56) + e.offsetHeight + 16) + 'px';
+  t.oninput = () => { t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; };
+  t.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); document.querySelector('[data-h=csend]').click(); } };
+  requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
 }
 
 export async function coachAktion(el, D, render) {
   const h = el.dataset.h, L = cLaden();
-  if (h === 'csend') {
-    const f = document.getElementById('c_text'), text = f.value.trim(); if (!text || cWartet) return;
+  if (h === 'csend' || h === 'cfrage') {
+    const f = document.getElementById('c_text'), text = h === 'cfrage' ? el.dataset.t : f.value.trim(); if (!text || cWartet) return;
     L.push({ rolle: 'du', text }); cWartet = true; cSichern(); render();
     let a;
     try {
@@ -80,7 +95,6 @@ export async function coachAktion(el, D, render) {
     } catch (e) { a = { text: `Gerade keine Antwort möglich: ${e.message}` }; }
     L.push({ rolle: 'coach', text: a.text, vorschlag: a.vorschlag && a.vorschlag.art !== 'keiner' ? a.vorschlag : null, beispiel: !!a.beispiel });
     cWartet = false; cSichern(); render();
-    window.scrollTo(0, document.body.scrollHeight);
   }
   if (h === 'cja' || h === 'cnein') {
     const v = L[+el.dataset.i].vorschlag; if (!v || v.status) return;

@@ -6,12 +6,29 @@ const tKarte = (titel) => [...document.querySelectorAll('#main section.card')].f
 const tZeile = (id) => document.querySelector(`#main [data-h=mseite][data-a=${id}]`);
 const tSel = (q) => document.querySelector('#main ' + q);
 const tAus = (q) => (tSel(q) || {}).closest?.('section') || null;
-// Start (Nic 04.12.2026: am Anfang nur eine Mini-Tour, jeder Bereich erklärt sich beim ersten Öffnen selbst)
+// Start-Tour (Nic 04.12.2026): führt durch die App. Bei „tippen“-Schritten tippt der Nutzer selbst auf die markierte Stelle,
+// danach wird erklärt, was dort passiert. Eingestellt werden muss nichts.
+const tNav = (id) => document.querySelector(`#nav [data-tab=${id}]`);
 const T_ALLE = [
-  { tab: 'heute', ziel: () => null, titel: 'Willkommen bei Iron Log', text: 'Ganz kurz, wie die App funktioniert. Jeder Bereich erklärt sich beim ersten Öffnen selbst, du musst dir jetzt nichts merken.' },
-  { tab: 'heute', ziel: () => document.getElementById('nav'), titel: 'Vier Reiter', text: 'Heute: was gerade dran ist. Training: Plan und Sätze. Essen: tracken und Pläne. Mehr: Fortschritt, Ziele, Supplements, Einstellungen.' },
-  { tab: 'mehr', ziel: () => tZeile('ziele'), titel: 'Als Erstes: deine Ziele', text: 'Gewicht, Größe, Alter eingeben, der Rechner macht den Rest. Danach geht es los.', fertig: 'Ziele einstellen' },
+  { tab: 'heute', ziel: () => null, titel: 'Willkommen bei Iron Log', text: 'Ich zeig dir in einer Minute, wie alles funktioniert. Du musst nichts einstellen, tipp einfach mit, wo ich es dir zeige.' },
+  { tab: 'heute', ziel: () => tSel('section.card.key'), titel: 'Als Nächstes', text: 'Ganz oben steht immer, was gerade dran ist: Wiegen, eine Mahlzeit, Training oder Supplements. Ein Tipp und es ist erledigt.' },
+  { tab: 'heute', ziel: () => tAus('[data-h=add][data-m=foto]'), titel: 'Essen und Wasser', text: 'Essen per Foto, kurzer Beschreibung oder selbst eintragen. Darunter Wasser mit einem Tipp pro Glas.' },
+  { tab: 'heute', ziel: () => tKarte('Tagesplan'), titel: 'Dein Tag', text: 'Alles von heute nach Uhrzeit. Abhaken mit einem Tipp.' },
+  { tab: 'heute', ziel: () => tNav('training'), tippen: true, titel: 'Weiter zum Training', text: 'Tipp unten auf „Training“.' },
+  { tab: 'training', ziel: () => tKarte('Heute dran') || tAus('[data-t=edit]'), titel: 'Training', text: 'Hier startest du das Training des Tages. Dein Plan läuft als Runde: nach dem letzten Tag geht es von vorn los. Einen Plan kannst du jederzeit anlegen.' },
+  { tab: 'training', ziel: () => tKarte('Muskel-Studio'), titel: 'Muskel-Studio', text: 'Ganz unten: dein Körper in 3D. Sobald du trainierst, siehst du, welche Muskeln wie viele Sätze bekommen haben.' },
+  { tab: 'training', ziel: () => tNav('essen'), tippen: true, titel: 'Weiter zum Essen', text: 'Tipp unten auf „Essen“.' },
+  { tab: 'essen', ziel: () => tKarte('Essen eintragen'), titel: 'Essen eintragen', text: 'Foto vom Teller, kurz beschreiben oder selbst eintragen. Die KI schätzt Menge und Makros, du kannst vor dem Speichern alles ändern.' },
+  { tab: 'essen', ziel: () => tKarte('Heute'), titel: 'Kalorien und Makros', text: 'Was du heute gegessen hast gegen dein Ziel, und was noch offen ist.' },
+  { tab: 'essen', ziel: () => document.getElementById('ePlanZeile'), titel: 'Essensplan, wenn du willst', text: 'Am Anfang trackst du einfach. Einen Wochenplan mit Rezepten und Einkaufsliste kannst du hier später anlegen.' },
+  { tab: 'essen', ziel: () => tNav('mehr'), tippen: true, titel: 'Zum Rest', text: 'Tipp unten auf „Mehr“.' },
+  { tab: 'mehr', ziel: () => tZeile('fortschritt'), titel: 'Fortschritt', text: 'Gewicht, Essen der Woche, Kraft und Progress-Fotos.' },
+  { tab: 'mehr', ziel: () => tZeile('ziele'), titel: 'Ziele', text: 'Kalorien, Makros und Wasser. Der Rechner macht das für dich, wenn du es brauchst. Jetzt musst du nichts tun.' },
+  { tab: 'mehr', ziel: () => tZeile('ki'), titel: 'KI-Coach', text: 'Frag alles zu Training und Essen. Er kennt deine Zahlen und ändert nichts ohne dein Okay.' },
+  { tab: 'mehr', ziel: () => document.querySelector('#top .top-med'), titel: 'Dein Rang', text: 'Oben rechts: deine Medaille. Jedes Training bringt dich weiter, Eisen, Stahl, Titan, Carbon.' },
+  { tab: 'heute', ziel: () => null, titel: 'Das war’s', text: 'Jeder Bereich erklärt sich beim ersten Öffnen noch mal kurz. Viel Erfolg!', fertig: 'Los geht’s' },
 ];
+const T_ABGEDECKT = ['heute', 'training', 'essen', 'mehr'];   // nach der Start-Tour schon erklärt
 // Mini-Touren je Bereich: starten beim ersten Öffnen, Stellen ohne Treffer werden mittig erklärt
 const T_BEREICH = {
   heute: [
@@ -40,6 +57,7 @@ const T_BEREICH = {
   ],
   fortschritt: [
     { ziel: () => tKarte('Gewicht'), titel: 'Fortschritt', text: 'Gewicht mit 7-Tage-Schnitt und Tempo gegen dein Ziel. „Details“ zeigt den Verlauf.' },
+    { ziel: () => tKarte('Essen diese Woche'), titel: 'Essen diese Woche', text: 'Die letzten 7 Tage auf einen Blick. Grün heißt: Kalorien im Ziel.' },
     { ziel: () => tSel('#fotoKarte'), titel: 'Progress-Fotos', text: 'Einmal pro Woche vier Posen. Darunter siehst du jede Woche nebeneinander und kannst vergleichen.' },
   ],
   supps: [
@@ -73,8 +91,7 @@ const T_BEREICH = {
     { ziel: () => null, titel: 'Essen', text: 'Am Anfang trackst du nur. Du trägst ein, was du isst, die App zählt Kalorien und Makros gegen dein Ziel. Ein Plan ist nicht nötig.' },
     { ziel: () => tKarte('Essen eintragen'), titel: 'Essen eintragen', text: 'Foto vom Teller, kurz beschreiben oder selbst eintragen. Die KI schätzt Menge und Makros, du kannst vor dem Speichern alles ändern.' },
     { ziel: () => tKarte('Heute'), titel: 'Heute', text: 'Wie viel du heute gegessen hast und was noch offen ist: Kalorien, Protein, Carbs, Fett.' },
-    { ziel: () => tKarte('Woche'), titel: 'Woche', text: 'Die letzten 7 Tage auf einen Blick. Grün heißt: Kalorien im Ziel.' },
-    { ziel: () => tKarte('Essensplan'), titel: 'Essensplan, wenn du willst', text: 'Unter „Neuer Plan“ baust du dir einen 7-Tage-Plan mit Rezepten und Einkaufsliste, die KI schlägt passende Gerichte vor. Mahlzeiten hakst du dann mit einem Tipp ab. Über „Plan wechseln“ → „Ohne Plan“ trackst du wieder frei.' },
+    { ziel: () => document.getElementById('ePlanZeile'), titel: 'Essensplan, wenn du willst', text: 'Unter „Neuer Plan“ baust du dir einen 7-Tage-Plan mit Rezepten und Einkaufsliste, die KI schlägt passende Gerichte vor. Mahlzeiten hakst du dann mit einem Tipp ab. Über „Ohne Plan“ trackst du wieder frei.' },
   ],
 };
 let tI = 0, tGo = null, tEnde = null, tEl = null, T_SCHRITTE = T_ALLE, tMerker = 'ironlog_tour';
@@ -91,7 +108,7 @@ export function tourStart(go, ende, art) {
 }
 
 function tSchliessen(ziele) {
-  try { localStorage.setItem(tMerker, '1'); } catch (e) { /* kein Speicher */ }
+  try { localStorage.setItem(tMerker, '1'); if (T_SCHRITTE === T_ALLE) T_ABGEDECKT.forEach((a) => localStorage.setItem(tKey(a), '1')); } catch (e) { /* kein Speicher */ }
   if (tEl) tEl.remove(); tEl = null; window.removeEventListener('resize', tLage);
   const f = tEnde; tEnde = null; if (f) f(ziele);
 }
@@ -104,6 +121,12 @@ function tZeigen() {
     tEl.innerHTML = '<div class="tour-loch"></div><div class="tour-blase" aria-live="polite"></div>';
     document.body.appendChild(tEl);
     tEl.addEventListener('click', (ev) => {
+      const s2 = T_SCHRITTE[tI];
+      if (s2.tippen && !ev.target.closest('.tour-blase')) {   // Tipp in die markierte Stelle: echte Aktion, dann weiter
+        const z = s2.ziel(); if (!z) return; const r = z.getBoundingClientRect();
+        if (ev.clientX >= r.left - 8 && ev.clientX <= r.right + 8 && ev.clientY >= r.top - 8 && ev.clientY <= r.bottom + 8) { z.click(); tI++; setTimeout(tZeigen, 250); }
+        return;
+      }
       const a = ev.target.closest('[data-tour]'); if (!a) return;
       if (a.dataset.tour === 'weiter') { if (tI < T_SCHRITTE.length - 1) { tI++; tZeigen(); } else tSchliessen(true); }
       if (a.dataset.tour === 'zurueck' && tI > 0) { tI--; tZeigen(); }
@@ -112,15 +135,16 @@ function tZeigen() {
     window.addEventListener('resize', tLage);
   }
   const letzt = tI === T_SCHRITTE.length - 1, start = T_SCHRITTE === T_ALLE;
+  tEl.classList.toggle('tippen', !!s.tippen);
   tEl.querySelector('.tour-blase').innerHTML = `<div class="tour-zahl">${tI + 1} / ${T_SCHRITTE.length}</div><b>${s.titel}</b><div>${s.text}</div>
     <div class="tour-knoepfe">${letzt ? (start ? '<button class="btn ghost small" data-tour="ende">Später</button>' : '') : '<button class="btn ghost small" data-tour="ende">Überspringen</button>'}
-    <span style="flex:1"></span>${tI ? '<button class="btn small" data-tour="zurueck">Zurück</button>' : ''}<button class="btn primary small" data-tour="weiter">${letzt ? s.fertig || 'Verstanden' : tI || !start ? 'Weiter' : 'Los geht’s'}</button></div>`;
+    <span style="flex:1"></span>${tI && !T_SCHRITTE[tI - 1].tippen ? '<button class="btn small" data-tour="zurueck">Zurück</button>' : ''}${s.tippen ? '<span class="tour-tipp">☝ Tipp auf die markierte Stelle</span>' : `<button class="btn primary small" data-tour="weiter">${letzt ? s.fertig || 'Verstanden' : tI || !start ? 'Weiter' : 'Los geht’s'}</button>`}</div>`;
   const z = s.ziel();
   if (z && z.offsetHeight > window.innerHeight * 0.45) { z.scrollIntoView({ block: 'start' }); window.scrollBy(0, -84); }   // hohe Karten: nur oberer Teil
   else if (z) z.scrollIntoView({ block: 'center' });
   else window.scrollTo(0, 0);
   requestAnimationFrame(tLage);
-  setTimeout(() => (tEl && tEl.querySelector('[data-tour=weiter]').focus()), 50);
+  setTimeout(() => { const w = tEl && tEl.querySelector('[data-tour=weiter]'); if (w) w.focus(); }, 50);
 }
 
 // Loch über der Stelle, Blase darunter oder darüber (je nachdem, wo mehr Platz ist)

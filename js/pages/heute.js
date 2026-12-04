@@ -28,7 +28,7 @@ function eintraege(D) {
   ];
   const tr = trainingHeute(D);
   if (tr) list.push({ t: tr.time, kind: 'training', name: `Training · Tag ${tr.day_no}`, info: `${esc(tr.name)} · ${tr.exercises} Übungen`, done: tr.done });
-  for (const g of suppTermine(D)) list.push({ t: g.t, kind: 'supp', z: g.zeit, name: `Supplements ${g.zeit}`, info: g.X.map((x) => `${esc(x.name)}${x.menge ? ` ${esc(x.menge)}` : ''}`).join(' · '), done: g.X.every((x) => x.heute) });
+  for (const g of suppTermine(D)) list.push({ t: g.t, kind: 'supp', z: g.zeit, name: `Supplements ${g.zeit}`, info: `${g.X.filter((x) => x.heute).length} von ${g.X.length} genommen`, done: g.X.every((x) => x.heute) });
   if (foTagHeute(D)) { const n = foDieseWoche(D).length; list.push({ t: D.settings.photo_time || '10:15', kind: 'fotos', name: 'Progress-Fotos', info: `${n} von ${FO_POSEN.length} Posen`, done: n >= FO_POSEN.length }); }
   return list.sort((a, b) => a.t.localeCompare(b.t));
 }
@@ -48,8 +48,9 @@ function alsNaechstes(D, x) {
     <b>Progress-Fotos</b><div class="muted small">${x.info} · nüchtern, nach dem Wiegen</div>
     <button class="btn primary block" data-h="fotos" style="margin-top:12px">Zu den Fotos</button></section>`;
   if (x.kind === 'supp') return `<section class="card key">${kopf}
-    <b>${x.name[0].toUpperCase() + x.name.slice(1)}</b><div class="muted small">${x.info}</div>
-    <button class="btn primary block" data-h="supp" data-z="${esc(x.z)}" style="margin-top:12px">Genommen</button></section>`;
+    <div class="between"><div><b>${x.name[0].toUpperCase() + x.name.slice(1)}</b><div class="muted small">${x.info}</div></div>${hSuppKnopf(x.z)}</div>
+    ${hSuppAuf.has(x.z) ? hSuppListe(D, x.z) : ''}
+    <button class="btn primary block" data-h="supp" data-z="${esc(x.z)}" style="margin-top:12px">Alle genommen</button></section>`;
   const nm = D.meals.find((m) => m.no === x.no);
   return `<section class="card key">${kopf}
     <b>${esc(nm.name)}</b><div class="muted small">${esc(eOhneLaden(nm.title))}</div>
@@ -102,14 +103,22 @@ export function heute(D) {
     <div class="card-h"><h2>Tagesplan</h2><span class="meta">${doneN} / ${items.length}</span></div>
     <div class="list">${items.map((x) => `
       <div class="li${x.done ? ' done' : ''}"><span class="time">${x.t}</span>
-        <div class="body"><b>${x.name}</b><div class="muted">${x.info}</div></div>
+        <div class="body"><b>${x.name}</b><div class="muted">${x.info}</div></div>${x.kind === 'supp' ? hSuppKnopf(x.z) : ''}
         ${['training', 'fotos'].includes(x.kind)
           ? `<button class="btn ghost small" data-h="${x.kind}" aria-label="${{ fotos: 'Zu den Fotos', training: 'Zum Training' }[x.kind]}">${ic('chev', 20)}</button>`
           : `<span class="check${x.done ? ' on' : ''}" role="checkbox" aria-checked="${x.done}" tabindex="0" aria-label="${x.name} erledigt" data-h="${x.kind}" ${x.no ? `data-no="${x.no}"` : ''} ${x.z ? `data-z="${esc(x.z)}"` : ''}>${ICON.check}</span>`}
-      </div>`).join('')}
+      </div>${x.kind === 'supp' && hSuppAuf.has(x.z) ? `<div class="h-supp-unter">${hSuppListe(D, x.z)}</div>` : ''}`).join('')}
     </div>
   </section>`;
 }
+
+// Supplements je Tageszeit nur als Zeile, Details zum Aufklappen (Nic 04.12.2026)
+const hSuppAuf = new Set();
+const hSuppX = (D, z) => (D.supps || []).filter((x) => x.zeit === z && x.faellig !== false);
+const hSuppKnopf = (z) => `<button class="btn ghost small h-supp-auf${hSuppAuf.has(z) ? ' offen' : ''}" data-h="suppauf" data-z="${esc(z)}" aria-expanded="${hSuppAuf.has(z)}">Details ${ic('chev', 14)}</button>`;
+const hSuppListe = (D, z) => `<div class="h-supp-liste">${hSuppX(D, z).map((x) => `<div class="h-supp-x">
+  <div class="body"><b>${esc(x.name)}</b>${x.menge ? ` <span class="muted">${esc(x.menge)}</span>` : ''}</div>
+  <span class="check${x.heute ? ' on' : ''}" role="checkbox" aria-checked="${!!x.heute}" tabindex="0" aria-label="${esc(x.name)} genommen" data-h="supp1" data-id="${x.id}">${ICON.check}</span></div>`).join('')}</div>`;
 
 // Bedienung. go(tab) wechselt die Seite, render() zeichnet neu.
 export function heuteAktion(el, D, render, go) {
@@ -145,9 +154,11 @@ export function heuteAktion(el, D, render, go) {
   if (h === 'training') { trainingOeffnen(D); go('training'); }
   if (h === 'fotos') { go('fortschritt'); setTimeout(() => { const k = document.getElementById('fotoKarte'); if (k) k.scrollIntoView({ block: 'start' }); }, 50); }
   if (h === 'supp') {
-    const X = (D.supps || []).filter((x) => x.zeit === el.dataset.z), vorher = X.map((x) => x.heute), an = !X.every((x) => x.heute);
+    const X = hSuppX(D, el.dataset.z), vorher = X.map((x) => x.heute), an = !X.every((x) => x.heute);
     X.forEach((x) => { x.heute = an; }); render();
     toast(an ? `Supplements ${el.dataset.z} genommen` : `Supplements ${el.dataset.z} wieder offen`, () => X.forEach((x, i) => { x.heute = vorher[i]; }), render);
   }
+  if (h === 'suppauf') { const z = el.dataset.z; if (hSuppAuf.has(z)) hSuppAuf.delete(z); else hSuppAuf.add(z); render(); }
+  if (h === 'supp1') { const x = (D.supps || []).find((y) => String(y.id) === el.dataset.id); if (x) { x.heute = !x.heute; render(); } }
   if (h === 'add') essenAktion(el, D, render);
 }
