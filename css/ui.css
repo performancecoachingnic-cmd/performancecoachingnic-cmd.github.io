@@ -5,13 +5,13 @@
    oben wie die Kopfzeile, unten wie die Leiste (html-Hintergrund), statt grauer Fläche */
 /* Aufbau wie eine native App (Nic 04.12.2026): Kopfzeile und Leiste stehen fest, nur der Bereich dazwischen
    scrollt und federt nach. Die Seite selbst scrollt nie, darum wird die Kopfzeile nicht mitgezogen. */
-html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+html,body{height:var(--app-h,100%);overflow:hidden;overscroll-behavior:none}
 html{background:var(--bg)}
 body{background:var(--bg);color:var(--text);font:400 var(--fs)/1.4 var(--font);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 
 /* ---------- Gerüst ---------- */
-.app{position:fixed;top:0;height:var(--app-h,100%);left:0;right:0;max-width:560px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden}
+.app{position:relative;height:var(--app-h,100%);left:0;right:0;max-width:560px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden}
 .top{position:relative;flex:none;z-index:5;background:var(--head);color:var(--head-text);display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) var(--pad) 12px}
 .top h1{font:700 var(--fs-title)/1 var(--font-head);text-transform:uppercase;letter-spacing:.04em}
 .top .sub{color:#aab3bb;font-size:var(--fs-small)}
@@ -120,7 +120,7 @@ button,input,select{font:inherit;color:inherit}
 .toast[hidden]{display:none}
 
 /* ---------- Blatt (Dialog von unten) ---------- */
-.sheet-bg{position:fixed;inset:0;z-index:20;background:rgba(20,24,28,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet-bg{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);z-index:20;background:rgba(20,24,28,.45);display:flex;align-items:flex-end;justify-content:center}
 .sheet-bg[hidden]{display:none}
 .sheet{overscroll-behavior:contain;width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--card);border-radius:12px 12px 0 0;padding:var(--pad) var(--pad) calc(var(--pad) + env(safe-area-inset-bottom))}
 .sheet h2{font:700 20px/1.1 var(--font-head);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
@@ -166,7 +166,7 @@ textarea.input{font:inherit;resize:vertical}
 /* Anmeldung: ganze Seite ohne Kopf und Leiste */
 .main.login{padding:0;gap:0;background:var(--card)}
 /* Tour: Stelle hervorheben, Rest abdunkeln, Erklärung in einer Blase */
-#tour{position:fixed;inset:0;z-index:40}
+#tour{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);z-index:40}
 .tour-loch{position:fixed;border-radius:12px;box-shadow:0 0 0 2px var(--accent),0 0 0 9999px rgba(10,12,14,.66);transition:all .25s ease;pointer-events:none}
 .tour-blase{position:fixed;background:var(--card);color:var(--text);border-radius:14px;padding:14px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;gap:6px;transition:top .25s ease}
 .tour-blase b{font:700 19px/1.1 var(--font-head);text-transform:uppercase;letter-spacing:.04em}
@@ -213,7 +213,7 @@ textarea.input{font:inherit;resize:vertical}
 /* Kopfzeile: beim Runterscrollen weg, beim Hochscrollen wieder da (Nic 04.12.2026) */
 
 /* Ladebildschirm */
-#lade{position:fixed;inset:0;z-index:50;background:linear-gradient(180deg,#1a7bff,#0b4fb3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .3s ease}
+#lade{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);z-index:50;background:linear-gradient(180deg,#1a7bff,#0b4fb3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .3s ease}
 #lade.weg{opacity:0;pointer-events:none}
 .lade-logo{width:min(48vw,200px);height:auto}
 .lade-name{font:700 30px/1 var(--font-head);text-transform:uppercase;letter-spacing:.1em;color:#fff}

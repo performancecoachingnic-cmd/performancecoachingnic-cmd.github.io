@@ -17,17 +17,6 @@ const D = window.IRONLOG_DEMO ? BEISPIEL : leer();
 const echt = () => !window.IRONLOG_DEMO && angemeldet();
 let gestartet = false;
 const datenLos = () => { if (!echt() || gestartet) return; gestartet = true; datenStart(D, () => { render(); geladen(); }, () => { localStorage.removeItem('ironlog_key'); datenLoeschenLokal(); gestartet = false; Object.assign(D, leer()); render(); }); };
-// iPhone-Homescreen-App: iOS meldet die Höhe teils um die Statusleiste zu kurz, dann hängt die Leiste unten
-// nicht am Rand (Nic 04.12.2026). In der installierten App die volle Bildschirmhöhe nehmen.
-const appHoehe = () => {
-  let h = window.innerHeight;
-  if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
-    const s = window.innerWidth < window.innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    if (s > h && s - h < 90) h = s;
-  }
-  document.documentElement.style.setProperty('--app-h', h + 'px');
-};
-appHoehe(); window.addEventListener('resize', appHoehe); window.addEventListener('orientationchange', () => setTimeout(appHoehe, 300));
 let tab = 'heute';
 const SEITEN = {
   heute: { kopf: heuteKopf, view: heute, aktion: heuteAktion },

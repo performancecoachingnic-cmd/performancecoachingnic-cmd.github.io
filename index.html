@@ -15,6 +15,22 @@
 <title>Iron Log</title>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/ui.css">
+<script>
+// iPhone-Homescreen-App (Nic 04.12.2026): iOS meldet die Fensterhöhe teils zu klein, dann hängen Leiste und
+// Ladebildschirm nicht am unteren Rand. In der installierten App gilt die volle Bildschirmhöhe.
+(function () {
+  function h() {
+    var v = Math.max(window.innerHeight, document.documentElement.clientHeight);
+    if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
+      var s = window.innerWidth < window.innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+      if (s > v && s - v < 160) v = s;
+    }
+    document.documentElement.style.setProperty('--app-h', v + 'px');
+  }
+  h(); window.addEventListener('resize', h); window.addEventListener('orientationchange', function () { setTimeout(h, 300); });
+  document.addEventListener('focusout', function () { setTimeout(h, 400); });
+})();
+</script>
 </head>
 <body>
 <!-- Ladebildschirm (Nic 04.12.2026): ganzer Hintergrund im Blau des Symbols, Logo und Name in der Mitte, unten ein Strich, der sich mit dem Laden füllt -->
