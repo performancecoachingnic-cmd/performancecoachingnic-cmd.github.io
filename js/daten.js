@@ -25,7 +25,7 @@ export function leer() {
     water: [],
     plan: { today: 1, skipped: false, override: null, time: '17:30', name: '', others: [], days: [] },
     session: null, notes: {},
-    mealPlans: { active: null, list: [] }, food: [], week: [], meals: [],
+    mealPlans: { active: null, list: [] }, food: [], week: [], meals: [], preps: [], prepEaten: {},
     supps: [],
     erinnerungen: { wiegen: { an: true }, training: { an: true, vorher: 30 }, mahlzeiten: { an: false }, wasser: { an: false, alle: 2, von: '08:00', bis: '20:00' }, supps: { an: false } },
     einheitenGesamt: 0,

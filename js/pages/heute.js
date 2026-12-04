@@ -3,7 +3,7 @@
 import { ICON } from '../icons.js';
 import { esc, fmt, ic, toast, sheet, closeSheet, bar, eh, zuAnz, vonAnz } from '../core.js';
 import { trainingHeute, trainingOeffnen } from './training.js';
-import { tagesSumme, eZiel, essenAktion, eOhneLaden } from './essen.js';
+import { tagesSumme, eZiel, essenAktion, eOhneLaden, eMahlzeitenHeute, ePrepsHeute } from './essen.js';
 import { foPosen, foDieseWoche, foTagHeute } from '../fotos.js';
 import { suppTermine } from './mehr.js';
 
@@ -24,7 +24,8 @@ export function heuteKopf(D) {
 function eintraege(D) {
   const list = [
     { t: D.settings.weigh_time, kind: 'weigh', name: 'Wiegen', info: D.weight.today ? `${fmt(zuAnz(D.weight.today), 1)} ${eh()}` : 'Morgengewicht eintragen', done: !!D.weight.today },
-    ...D.meals.map((m) => ({ t: m.time, kind: 'meal', no: m.no, name: m.name, info: `${esc(eOhneLaden(m.title))} · ${m.kcal} kcal`, done: m.eaten })),
+    ...eMahlzeitenHeute(D).map((m) => ({ t: m.time, kind: 'meal', no: m.no, name: m.name, info: `${esc(eOhneLaden(m.title))} · ${m.kcal} kcal`, done: m.eaten })),
+    ...ePrepsHeute(D).map((p) => ({ t: p.time, kind: 'prep', id: p.id, name: esc(p.name), info: `Meal Prep · ${esc(p.title)} · ${p.kcal} kcal`, done: p.eaten })),   // Meal Prep (Nic 04.12.2026)
   ];
   const tr = trainingHeute(D);
   if (tr) list.push({ t: tr.time, kind: 'training', name: `Training · Tag ${tr.day_no}`, info: `${esc(tr.name)} · ${tr.exercises} Übungen`, done: tr.done });
@@ -51,7 +52,8 @@ function alsNaechstes(D, x) {
     <div class="between"><div><b>${x.name[0].toUpperCase() + x.name.slice(1)}</b><div class="muted small">${x.info}</div></div>${hSuppKnopf(x.z)}</div>
     ${hSuppAuf.has(x.z) ? hSuppListe(D, x.z) : ''}
     <button class="btn primary block" data-h="supp" data-z="${esc(x.z)}" style="margin-top:12px">Alle genommen</button></section>`;
-  const nm = D.meals.find((m) => m.no === x.no);
+  const mp = x.kind === 'prep' && ePrepsHeute(D).find((p) => p.id === x.id);
+  const nm = mp ? { ...mp, title: `Meal Prep · ${mp.title}` } : D.meals.find((m) => m.no === x.no);
   return `<section class="card key">${kopf}
     <b>${esc(nm.name)}</b><div class="muted small">${esc(eOhneLaden(nm.title))}</div>
     <div class="grid3" style="grid-template-columns:repeat(4,1fr);margin:12px 0">
@@ -60,7 +62,7 @@ function alsNaechstes(D, x) {
       <div class="kpi"><span class="lbl">Kohlenhydrate</span><span class="num">${nm.c}<small>g</small></span></div>
       <div class="kpi"><span class="lbl">Fett</span><span class="num">${nm.f}<small>g</small></span></div>
     </div>
-    <div class="btns"><button class="btn primary" data-h="eat" data-no="${nm.no}">Gegessen</button><button class="btn" data-h="recipe" data-no="${nm.no}">Rezept</button></div>
+    ${mp ? `<button class="btn primary block" data-h="prep" data-id="${mp.id}">Gegessen</button>` : `<div class="btns"><button class="btn primary" data-h="eat" data-no="${nm.no}">Gegessen</button><button class="btn" data-h="recipe" data-no="${nm.no}">Rezept</button></div>`}
   </section>`;
 }
 
@@ -106,7 +108,7 @@ export function heute(D) {
         <div class="body"><b>${x.name}</b><div class="muted">${x.info}</div></div>${x.kind === 'supp' ? hSuppKnopf(x.z) : ''}
         ${['training', 'fotos'].includes(x.kind)
           ? `<button class="btn ghost small" data-h="${x.kind}" aria-label="${{ fotos: 'Zu den Fotos', training: 'Zum Training' }[x.kind]}">${ic('chev', 20)}</button>`
-          : `<span class="check${x.done ? ' on' : ''}" role="checkbox" aria-checked="${x.done}" tabindex="0" aria-label="${x.name} erledigt" data-h="${x.kind}" ${x.no ? `data-no="${x.no}"` : ''} ${x.z ? `data-z="${esc(x.z)}"` : ''}>${ICON.check}</span>`}
+          : `<span class="check${x.done ? ' on' : ''}" role="checkbox" aria-checked="${x.done}" tabindex="0" aria-label="${x.name} erledigt" data-h="${x.kind}" ${x.no ? `data-no="${x.no}"` : ''} ${x.id ? `data-id="${x.id}"` : ''} ${x.z ? `data-z="${esc(x.z)}"` : ''}>${ICON.check}</span>`}
       </div>${x.kind === 'supp' && hSuppAuf.has(x.z) ? `<div class="h-supp-unter">${hSuppListe(D, x.z)}</div>` : ''}`).join('')}
     </div>
   </section>`;
@@ -160,5 +162,5 @@ export function heuteAktion(el, D, render, go) {
   }
   if (h === 'suppauf') { const z = el.dataset.z; if (hSuppAuf.has(z)) hSuppAuf.delete(z); else hSuppAuf.add(z); render(); }
   if (h === 'supp1') { const x = (D.supps || []).find((y) => String(y.id) === el.dataset.id); if (x) { x.heute = !x.heute; render(); } }
-  if (h === 'add') essenAktion(el, D, render);
+  if (h === 'add' || h === 'prep') essenAktion(el, D, render);
 }

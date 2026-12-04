@@ -3,6 +3,7 @@
 // (nur wenn noch nicht erledigt). Form je Termin: [uhrzeit, art, titel, text, ref].
 import { planTagAm, heuteIso } from './daten_training.js';
 import { dsFaellig } from './daten_supps.js';
+import { prepAm } from './daten_essen.js';
 
 const TM_TAGE = 7;   // App wird meist täglich geöffnet; hält die gespeicherten Einstellungen klein
 const tmPlus = (hm, n) => { if (!/^\d\d:\d\d$/.test(hm || '')) return null; const [h, m] = hm.split(':').map(Number), t = Math.max(0, Math.min(1439, h * 60 + m + n)); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
@@ -31,8 +32,10 @@ export function termine(D) {
       const v = +E.training.vorher || 0;
       L.push([tmPlus(trZeit, -v), 'training', `🏋️ Training: ${tr.name}`, v ? `In ${v} Minuten geht's los (Tag ${tr.no})` : `Jetzt geht's los (Tag ${tr.no})`, String(tr.no)]);
     }
+    const mp = prepAm(D, d), weg = new Set(mp.filter((p) => p.ersetzt != null).map((p) => +p.ersetzt));   // Meal Prep ersetzt ggf. eine Plan-Mahlzeit
+    if (E.mahlzeiten && E.mahlzeiten.an) for (const p of mp) if (/^\d\d:\d\d$/.test(p.time || '')) L.push([p.time, 'mahlzeit', `🍽️ ${p.name}`, `${p.title || 'Meal Prep'}${p.kcal ? ` · ${p.kcal} kcal` : ''}`.slice(0, 120), `prep:${p.id}`]);
     if (E.mahlzeiten && E.mahlzeiten.an && pl && pl.tage && pl.tage[tmWt(d)]) {
-      for (const m of pl.tage[tmWt(d)].meals || []) if (/^\d\d:\d\d$/.test(m.time || '')) L.push([m.time, 'mahlzeit', `🍽️ ${m.name}`, `${m.title || 'Mahlzeit'}${m.kcal ? ` · ${m.kcal} kcal` : ''}`.slice(0, 120), String(m.no)]);
+      for (const m of pl.tage[tmWt(d)].meals || []) if (/^\d\d:\d\d$/.test(m.time || '') && !weg.has(+m.no)) L.push([m.time, 'mahlzeit', `🍽️ ${m.name}`, `${m.title || 'Mahlzeit'}${m.kcal ? ` · ${m.kcal} kcal` : ''}`.slice(0, 120), String(m.no)]);
     }
     if (E.wasser && E.wasser.an) {
       const alle = Math.max(1, +E.wasser.alle || 2) * 60, von = tmPlus(E.wasser.von || '08:00', 0), bis = tmPlus(E.wasser.bis || '20:00', 0);

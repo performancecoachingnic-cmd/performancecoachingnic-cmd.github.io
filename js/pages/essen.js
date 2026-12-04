@@ -4,9 +4,13 @@
 import { ICON } from '../icons.js';
 import { esc, fmt, ic, toast, sheet, closeSheet, bar, eh, zuAnz, vonAnz } from '../core.js';
 import { ki, kiBereit, fotoKlein } from '../api.js';
+import { prepAm, prepEnde, prepPlus, prepErsetzt } from '../daten_essen.js';
+import { heuteIso } from '../daten_training.js';
 
 const ePlan = (D) => D.mealPlans.list.find((x) => x.id === D.mealPlans.active) || null;
-const ePlanMeals = (D) => (ePlan(D) ? D.meals : []);
+const ePlanMeals = (D) => { if (!ePlan(D)) return []; const weg = prepErsetzt(D, heuteIso()); return D.meals.filter((m) => !weg.has(+m.no) || m.eaten); };   // ersetzte Plan-Mahlzeiten fallen weg (Meal Prep)
+export const eMahlzeitenHeute = ePlanMeals;
+export const ePrepsHeute = (D) => prepAm(D, heuteIso()).map((p) => ({ ...p, eaten: !!(D.prepEaten || {})[p.id] }));
 const E_TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const eHeute = () => (new Date().getDay() + 6) % 7;
 const eMenge = (z) => (z.m != null ? `${fmt(z.m)} ${z.e === 'Stk' ? 'Stk' : z.e}` : '');
@@ -35,7 +39,7 @@ function eEinkauf(pl) {
 }
 // Ziele: aus dem aktiven Plan, sonst Grundziel aus den Einstellungen
 export const eZiel = (D) => (ePlan(D) || {}).ziel || { kcal: D.settings.kcal, p: D.settings.p, c: D.settings.c, f: D.settings.f };
-export const tagesSumme = (D) => [...ePlanMeals(D).filter((m) => m.eaten && !m.skipped), ...D.food]
+export const tagesSumme = (D) => [...ePlanMeals(D).filter((m) => m.eaten && !m.skipped), ...ePrepsHeute(D).filter((p) => p.eaten).map((p) => ({ kcal: +p.kcal || 0, p: +p.p || 0, c: +p.c || 0, f: +p.f || 0 })), ...D.food]
   .reduce((a, m) => ({ kcal: a.kcal + m.kcal, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }), { kcal: 0, p: 0, c: 0, f: 0 });
 const E_SRC = { foto: 'Foto · KI', beschreibung: 'Beschreibung · KI', selbst: 'Selbst eingetragen', alt: 'alte App' };
 
@@ -45,8 +49,14 @@ export function essenKopf(D) {
 }
 
 export function essen(D) {
-  const g = eZiel(D), e = tagesSumme(D), open = Math.round(g.kcal - e.kcal), ms = ePlanMeals(D);
-  const offen = ms.filter((m) => !m.eaten && !m.skipped).length;
+  const g = eZiel(D), e = tagesSumme(D), open = Math.round(g.kcal - e.kcal), ms = ePlanMeals(D), mp = ePrepsHeute(D);
+  const offen = ms.filter((m) => !m.eaten && !m.skipped).length + mp.filter((p) => !p.eaten).length, alle = ms.length + mp.length;
+  const zeilen = [...ms.map((m) => ({ t: m.time, h: `
+      <div class="li${m.eaten || m.skipped ? ' done' : ''}"><span class="time">${m.time}</span>
+        <div class="body"><b>${esc(m.name)}</b><div class="muted">${m.skipped ? 'Ausgelassen' : `${esc(eOhneLaden(m.title))} · ${m.kcal} kcal${m.changed ? ' · geändert' : ''}`}</div>${m.skipped ? '' : `<div class="small" style="margin-top:2px">${esc(eMengenZeile(m))}</div>`}</div>
+        <button class="btn ghost small" data-h="mopt" data-no="${m.no}" aria-label="Mehr zu ${esc(m.name)}">${ic('dots', 20)}</button>
+        <span class="check${m.eaten ? ' on' : ''}" role="checkbox" aria-checked="${!!m.eaten}" tabindex="0" aria-label="${esc(m.name)} gegessen" data-h="meal" data-no="${m.no}">${ICON.check}</span>
+      </div>` })), ...mp.map((p) => ({ t: p.time, h: ePrepZeile(p) }))].sort((a, b) => String(a.t).localeCompare(String(b.t)));
   const pl = ePlan(D);
   return `
   <button class="e-planzeile" data-h="plaene" id="ePlanZeile" aria-label="Essensplan wechseln oder neu anlegen">
@@ -70,16 +80,13 @@ export function essen(D) {
     </div>
   </section>
 
-  ${ms.length ? `<section class="card">
-    <div class="card-h"><h2>Mahlzeiten</h2><span class="meta">${ms.length - offen} / ${ms.length}</span></div>
-    <div class="list">${ms.map((m) => `
-      <div class="li${m.eaten || m.skipped ? ' done' : ''}"><span class="time">${m.time}</span>
-        <div class="body"><b>${esc(m.name)}</b><div class="muted">${m.skipped ? 'Ausgelassen' : `${esc(eOhneLaden(m.title))} · ${m.kcal} kcal${m.changed ? ' · geändert' : ''}`}</div>${m.skipped ? '' : `<div class="small" style="margin-top:2px">${esc(eMengenZeile(m))}</div>`}</div>
-        <button class="btn ghost small" data-h="mopt" data-no="${m.no}" aria-label="Mehr zu ${esc(m.name)}">${ic('dots', 20)}</button>
-        <span class="check${m.eaten ? ' on' : ''}" role="checkbox" aria-checked="${!!m.eaten}" tabindex="0" aria-label="${esc(m.name)} gegessen" data-h="meal" data-no="${m.no}">${ICON.check}</span>
-      </div>`).join('')}</div>
-    <button class="btn block" data-h="pwoche" style="margin-top:10px">Ganze Woche ansehen</button>
+  ${alle ? `<section class="card">
+    <div class="card-h"><h2>Mahlzeiten</h2><span class="meta">${alle - offen} / ${alle}</span></div>
+    <div class="list">${zeilen.map((z) => z.h).join('')}</div>
+    ${ms.length ? '<button class="btn block" data-h="pwoche" style="margin-top:10px">Ganze Woche ansehen</button>' : ''}
   </section>` : `<section class="card"><div class="empty"><b>Kein Essensplan aktiv</b>Du trackst frei. Einen Plan kannst du jederzeit oben unter „Neuer Plan“ anlegen, musst du aber nicht.</div></section>`}
+
+  ${ePrepKarte(D)}
 
   <section class="card">
     <div class="card-h"><h2>Eingetragen</h2><span class="meta">${D.food.length}</span></div>
@@ -154,8 +161,133 @@ function eSpeichern(D, render, src) {
   toast(`${name} eingetragen`, () => { D.food = D.food.filter((y) => y !== x); }, render);
 }
 
+// ---------- Meal Prep (Nic 04.12.2026) ----------
+// Gericht einmal kochen, x Tage essen: steht zur Uhrzeit in Mahlzeiten und Tagesplan, zählt erst nach „gegessen“.
+const EP_NAMEN = ['Frühstück', 'Mittagessen', 'Snack', 'Abendessen'];
+const EP_ZEIT = { 'Frühstück': '07:30', 'Mittagessen': '12:30', 'Snack': '16:00', 'Abendessen': '19:00' };
+const epDatum = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+const epTage = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+function epStand(p) {
+  const h = heuteIso(), ende = prepEnde(p);
+  if (p.start > h) return `ab ${epDatum(p.start)} · ${p.tage} Tage`;
+  if (ende < h) return `beendet ${epDatum(ende)}`;
+  const rest = epTage(h, ende) + 1;
+  return rest === 1 ? 'heute letzter Tag' : `noch ${rest} Tage · bis ${epDatum(ende)}`;
+}
+function ePrepZeile(p) {
+  return `
+      <div class="li${p.eaten ? ' done' : ''}"><span class="time">${p.time}</span>
+        <div class="body"><b>${esc(p.name)}</b><span class="badge">Meal Prep</span><div class="muted">${esc(p.title)} · ${p.kcal} kcal</div><div class="small" style="margin-top:2px">P ${p.p} · KH ${p.c} · F ${p.f} · ${epStand(p)}</div></div>
+        <button class="btn ghost small" data-h="prepopt" data-id="${p.id}" aria-label="Mehr zu ${esc(p.title)}">${ic('dots', 20)}</button>
+        <span class="check${p.eaten ? ' on' : ''}" role="checkbox" aria-checked="${p.eaten}" tabindex="0" aria-label="${esc(p.title)} gegessen" data-h="prep" data-id="${p.id}">${ICON.check}</span>
+      </div>`;
+}
+function ePrepKarte(D) {
+  const h = heuteIso(), L = D.preps || [];
+  const akt = L.filter((p) => prepEnde(p) >= h).sort((a, b) => (a.start + a.time).localeCompare(b.start + b.time));
+  const alt = L.filter((p) => prepEnde(p) < h).sort((a, b) => prepEnde(b).localeCompare(prepEnde(a))).slice(0, 6);
+  return `<section class="card" id="ePrepKarte">
+    <div class="card-h"><h2>Meal Prep</h2><button class="btn small primary" data-h="prepneu">+ Meal Prep</button></div>
+    ${akt.length ? `<div class="list">${akt.map((p) => `
+      <div class="li"><span class="time">${p.time}</span>
+        <div class="body"><b>${esc(p.title)}</b><div class="muted">${esc(p.name)} · ${p.kcal} kcal · P ${p.p}</div><div class="small" style="margin-top:2px">${epStand(p)}${p.ersetzt != null ? ' · ersetzt Plan-Mahlzeit' : ''}</div></div>
+        <button class="btn ghost small" data-h="prepopt" data-id="${p.id}" aria-label="Mehr zu ${esc(p.title)}">${ic('dots', 20)}</button>
+      </div>`).join('')}</div>` : '<div class="muted small">Einmal kochen, mehrere Tage essen: z. B. Porridge 5 Tage als Frühstück oder Nudelsalat 7 Tage als Mittagessen. Es steht dann zur Uhrzeit im Tagesplan und zählt, sobald du es abhakst.</div>'}
+    ${alt.length ? `<details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">Frühere Meal Preps (${alt.length})</summary><div class="list" style="margin-top:6px">${alt.map((p) => `
+      <div class="li"><div class="body"><b>${esc(p.title)}</b><div class="muted">${esc(p.name)} · ${p.kcal} kcal · ${epStand(p)}</div></div>
+        <button class="btn small" data-h="prepwieder" data-id="${p.id}">Wieder kochen</button></div>`).join('')}</div></details>` : ''}
+  </section>`;
+}
+
+function ePrepForm(D, render, p, vorlage) {
+  const neu = !p, h = heuteIso(), pl = ePlan(D), morgen = prepPlus(h, 1);
+  const x = p ? { ...p } : { title: '', name: 'Mittagessen', time: '12:30', kcal: '', p: '', c: '', f: '', tage: 5, ersetzt: null, ...(vorlage || {}), id: 'mp' + Date.now().toString(36), start: h };
+  const planM = pl ? [...new Map(pl.tage.flatMap((t) => t.meals || []).map((m) => [m.no, m])).values()].sort((a, b) => a.no - b.no) : [];
+  const starts = [[h, 'Heute'], [morgen, 'Morgen'], ...(x.start !== h && x.start !== morgen ? [[x.start, epDatum(x.start)]] : [])];
+  sheet(`<h2>${neu ? 'Neues Meal Prep' : 'Meal Prep bearbeiten'}</h2>
+    <div class="field" style="margin-top:12px"><label for="pp_t">Gericht</label><input id="pp_t" class="input" placeholder="z. B. Nudelsalat mit Hähnchen" value="${esc(x.title)}"></div>
+    <div class="field" style="margin-top:10px"><label>Mahlzeit</label><div class="row" style="flex-wrap:wrap;gap:6px">${EP_NAMEN.map((n) => `<button type="button" class="chip${x.name === n ? ' on' : ''}" data-pn="${n}">${n}</button>`).join('')}</div></div>
+    <div class="field" style="margin-top:10px"><label for="pp_z">Uhrzeit</label><input id="pp_z" class="input" type="time" lang="de" value="${x.time}" style="max-width:140px"></div>
+    <div class="between" style="margin-top:16px"><b class="small">Makros pro Portion</b><button type="button" class="btn ghost small" id="pp_ki">${ic('text', 16)} Mit KI schätzen</button></div>
+    <div id="pp_kibox"></div>
+    ${eMakroFelder(x)}
+    <div class="field" style="margin-top:14px"><label>Start</label><div class="row" style="gap:6px">${starts.map(([d, l]) => `<button type="button" class="chip${x.start === d ? ' on' : ''}" data-ps="${d}">${l}</button>`).join('')}</div></div>
+    <div class="field" style="margin-top:10px"><label for="pp_d">Wie viele Tage?</label><div class="row" style="gap:6px;flex-wrap:wrap">${[3, 5, 7].map((n) => `<button type="button" class="chip${+x.tage === n ? ' on' : ''}" data-pd="${n}">${n} Tage</button>`).join('')}<input id="pp_d" class="input" inputmode="numeric" value="${x.tage}" style="width:72px" aria-label="Anzahl Tage"></div></div>
+    ${planM.length ? `<div class="field" style="margin-top:10px"><label for="pp_e">Zum Essensplan</label><select id="pp_e" class="input"><option value="">Zusätzlich essen</option>${planM.map((m) => `<option value="${m.no}"${x.ersetzt != null && +x.ersetzt === +m.no ? ' selected' : ''}>Ersetzt ${esc(m.name)} (${m.time})</option>`).join('')}</select></div>` : ''}
+    <div class="muted small" id="pp_info" style="margin-top:10px"></div>
+    <div class="btns" style="margin-top:14px"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="pp_ok">Speichern</button></div>`);
+  const $ = (id) => document.getElementById(id), alle = (a) => [...document.querySelectorAll(`#sheet [${a}]`)];
+  const info = () => { const n = Math.max(1, Math.min(60, parseInt($('pp_d').value) || 1)); $('pp_info').textContent = `${n} ${n === 1 ? 'Portion' : 'Portionen'} · ${epDatum(x.start)} bis ${epDatum(prepPlus(x.start, n - 1))}`; };
+  alle('data-pn').forEach((b) => (b.onclick = () => { if ($('pp_z').value === EP_ZEIT[x.name]) $('pp_z').value = EP_ZEIT[b.dataset.pn]; x.name = b.dataset.pn; alle('data-pn').forEach((y) => y.classList.toggle('on', y === b)); }));
+  alle('data-ps').forEach((b) => (b.onclick = () => { x.start = b.dataset.ps; alle('data-ps').forEach((y) => y.classList.toggle('on', y === b)); info(); }));
+  alle('data-pd').forEach((b) => (b.onclick = () => { $('pp_d').value = b.dataset.pd; alle('data-pd').forEach((y) => y.classList.toggle('on', y === b)); info(); }));
+  $('pp_d').oninput = () => { alle('data-pd').forEach((y) => y.classList.toggle('on', y.dataset.pd === $('pp_d').value)); info(); };
+  if ($('pp_e')) $('pp_e').onchange = () => { const m = planM.find((y) => String(y.no) === $('pp_e').value); if (!m) return; $('pp_z').value = m.time || $('pp_z').value; const n = EP_NAMEN.find((y) => y === m.name); if (n) alle('data-pn').find((y) => y.dataset.pn === n).click(); };
+  info();
+  $('pp_ki').onclick = () => {
+    $('pp_kibox').innerHTML = `<div class="field" style="margin-top:8px"><label for="pp_kt">Was ist in einer Portion?</label><textarea id="pp_kt" class="input" rows="2" placeholder="z. B. 80 g Haferflocken, 250 ml Milch, 30 g Proteinpulver, 100 g Beeren">${esc($('pp_t').value)}</textarea></div>
+      <button type="button" class="btn block" id="pp_kgo" style="margin-top:8px">Schätzen</button><div id="pp_kres"></div>`;
+    $('pp_kgo').onclick = async () => {
+      const t = $('pp_kt').value.trim(); if (!t) { toast('Bitte beschreiben, was in einer Portion ist'); return; }
+      $('pp_kres').innerHTML = eLaedt('KI schätzt …');
+      try {
+        const r = await eKiSchaetzen(`1 Portion: ${t}`);
+        ['kcal', 'p', 'c', 'f'].forEach((k) => { $('f_' + k).value = Math.round(+r[k] || 0); });
+        if (!$('pp_t').value.trim() && r.name) $('pp_t').value = r.name;
+        $('pp_kres').innerHTML = `<div class="muted small" style="margin-top:8px">Werte eingesetzt, bitte prüfen.${r.beispiel ? ' <b>Beispielwerte</b>: Server noch nicht verbunden.' : ''}</div>`;
+      } catch (e) { $('pp_kres').innerHTML = `<div class="muted small" style="margin-top:8px;color:var(--warn,#b4561e)">${esc(e.message)}</div>`; }
+    };
+  };
+  $('pp_ok').onclick = () => {
+    const v = (k) => Math.round(parseFloat(($('f_' + k).value || '0').replace(',', '.')) || 0);
+    x.title = $('pp_t').value.trim(); x.time = $('pp_z').value || x.time;
+    x.tage = Math.max(1, Math.min(60, parseInt($('pp_d').value) || 0));
+    Object.assign(x, { kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f') });
+    x.ersetzt = $('pp_e') && $('pp_e').value !== '' ? +$('pp_e').value : null;
+    if (!x.title) { toast('Bitte das Gericht eintragen'); return; }
+    if (!x.kcal) { toast('Bitte kcal pro Portion eintragen'); return; }
+    if (!/^\d\d:\d\d$/.test(x.time)) { toast('Bitte eine Uhrzeit wählen'); return; }
+    const L = (D.preps ||= []), i = L.findIndex((y) => y.id === x.id), vorher = i >= 0 ? L[i] : null;
+    if (i >= 0) L[i] = x; else L.push(x);
+    closeSheet(); render();
+    toast(neu ? `${x.title}: ${x.tage} ${x.tage === 1 ? 'Tag' : 'Tage'} eingeplant` : 'Meal Prep gespeichert', () => { const j = L.indexOf(x); if (vorher) L[j] = vorher; else L.splice(j, 1); }, render);
+  };
+}
+
+function ePrepAktion(el, D, render) {
+  const h = el.dataset.h, L = (D.preps ||= []), p = L.find((y) => y.id === el.dataset.id), PE = (D.prepEaten ||= {}), tag = heuteIso();
+  if (h === 'prepneu') return ePrepForm(D, render, null);
+  if (!p) return;
+  if (h === 'prep') {
+    const vorher = PE[p.id];
+    if (vorher) delete PE[p.id]; else PE[p.id] = true;
+    render();
+    toast(PE[p.id] ? `${p.title} gegessen` : `${p.title} wieder offen`, () => { if (vorher) PE[p.id] = vorher; else delete PE[p.id]; }, render);
+  }
+  if (h === 'prepopt') {
+    const laeuft = p.start <= tag && prepEnde(p) > tag;
+    sheet(`<h2>${esc(p.title)}</h2><div class="muted small">${esc(p.name)} · ${p.time} · ${p.kcal} kcal · P ${p.p} · KH ${p.c} · F ${p.f}</div><div class="small" style="margin-top:4px">${epStand(p)}</div>
+      <div class="list" style="margin-top:12px">
+        <button class="btn block" data-h="prepedit" data-id="${p.id}">Bearbeiten</button>
+        ${laeuft ? `<button class="btn block" data-h="prepende" data-id="${p.id}">Heute ist der letzte Tag</button>` : ''}
+        <button class="btn block" data-h="prepdel" data-id="${p.id}" style="color:var(--bad,#c0392b)">Löschen</button>
+      </div><div class="btns" style="margin-top:14px"><button class="btn" data-close>Schließen</button></div>`);
+  }
+  if (h === 'prepedit') ePrepForm(D, render, p);
+  if (h === 'prepwieder') { const { id: _i, start: _s, ...rest } = p; ePrepForm(D, render, null, rest); }
+  if (h === 'prepende') { const vorher = p.tage; p.tage = epTage(p.start, tag) + 1; closeSheet(); render(); toast(`${p.title} endet heute`, () => { p.tage = vorher; }, render); }
+  if (h === 'prepdel') {
+    // heute schon gegessen: bleibt als normaler Eintrag stehen (zählt weiter), frühere Tage bleiben ohnehin gespeichert
+    const i = L.indexOf(p), sid = PE[p.id], x = sid ? { id: Date.now(), sid: sid === true ? undefined : sid, tag, time: p.time, name: p.title, kcal: p.kcal, p: p.p, c: p.c, f: p.f, src: 'selbst', art: 'frei' } : null;
+    L.splice(i, 1); delete PE[p.id]; if (x) D.food.push(x);
+    closeSheet(); render();
+    toast(`${p.title} gelöscht`, () => { L.splice(i, 0, p); if (x) { D.food = D.food.filter((y) => y !== x); PE[p.id] = x.sid || true; } }, render);
+  }
+}
+
 export function essenAktion(el, D, render) {
   const h = el.dataset.h, m = D.meals.find((x) => x.no === +el.dataset.no);
+  if (/^prep/.test(h)) return ePrepAktion(el, D, render);
   if (h === 'meal') {
     const before = { ...m }; m.eaten = !m.eaten; m.skipped = false; render();
     toast(m.eaten ? `${m.name} gegessen` : `${m.name} wieder offen`, () => Object.assign(m, before), render);

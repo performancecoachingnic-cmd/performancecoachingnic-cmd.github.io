@@ -11,6 +11,14 @@ const deQ = (s) => { try { return typeof s === 'string' ? JSON.parse(s) : s || {
 const deR = (x) => Math.round((+x || 0) * 10) / 10;
 const deHm = (t) => (t ? String(t).slice(0, 5) : '');
 
+// ---------- Meal Prep (Nic 04.12.2026) ----------
+// Ein Gericht für x Tage ab Start, zu einer Uhrzeit, Makros pro Portion. Optional ersetzt es eine Plan-Mahlzeit (Nummer).
+// Gespeichert in settings.app.preps; „gegessen“ ist ein Eintrag in food_log (source.iron2.art = 'prep', id = Meal Prep).
+export const prepPlus = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const prepEnde = (p) => prepPlus(p.start, Math.max(1, +p.tage || 1) - 1);   // letzter Tag
+export const prepAm = (D, iso) => (D.preps || []).filter((p) => p.start <= iso && iso <= prepEnde(p)).sort((a, b) => String(a.time).localeCompare(String(b.time)));
+export const prepErsetzt = (D, iso) => new Set(prepAm(D, iso).filter((p) => p.ersetzt != null).map((p) => +p.ersetzt));
+
 // Abfragen beim Laden (ab = ältester Tag)
 export function essenAbfragen(ab) {
   return [`food_log?day=gte.${ab}&select=id,day,meal_name,food_id,grams,kcal,protein,carbs,fat,source&order=day,id`,
@@ -50,6 +58,7 @@ function deUmwandeln(plaene, zeilen, foods) {
 // ergebnis = { food, foods, drinks, plaene, altZeilen (nur beim Umwandeln) }
 export function essenAusServer(D, s, R) {
   const a = (s && s.app) || {}, h = heuteIso(), FN = Object.fromEntries((R.foods || []).map((f) => [f.id, f.name]));
+  D.preps = Array.isArray(a.preps) ? a.preps : []; D.prepEaten = {};
   // Pläne
   const v2 = (R.plaene || []).filter((p) => p.kind === 'v2').map((p) => ({ ...deQ(p.config), name: p.name, sid: p.id }));
   let liste = v2, aktiv = a.essensplan !== undefined ? a.essensplan : null;
@@ -73,7 +82,9 @@ export function essenAusServer(D, s, R) {
     (tag[r.day] ||= []).push(x);
     if (r.day === h) {
       const m = q && q.art === 'plan' ? D.meals.find((y) => y.no === q.no && !y.sid) : null;
-      if (m) { m.eaten = true; m.sid = r.id; if (m.kcal !== x.kcal) { m.kcal = x.kcal; m.p = x.p; m.c = x.c; m.f = x.f; m.changed = true; } }
+      const mp = q && q.art === 'prep' && !D.prepEaten[q.id] && D.preps.some((p) => p.id === q.id) ? q.id : null;
+      if (mp) D.prepEaten[mp] = r.id;
+      else if (m) { m.eaten = true; m.sid = r.id; if (m.kcal !== x.kcal) { m.kcal = x.kcal; m.p = x.p; m.c = x.c; m.f = x.f; m.changed = true; } }
       else { x.id = r.id; D.food.push(x); }
     }
   }
@@ -86,7 +97,7 @@ export function essenAusServer(D, s, R) {
   for (const iso of new Set([...Object.keys(tag), ...Object.keys(wTag)])) {
     if (iso >= h) continue;
     const T = (D.nachtrag[iso] ||= { essen: [], wasser: null, training: null });
-    T.essen = (tag[iso] || []).map((x) => (x.art === 'plan' ? { ...x, name: x.titel ? `${x.name}: ${x.titel}` : x.name, mahl: x.name } : x));
+    T.essen = (tag[iso] || []).map((x) => (x.art === 'plan' || x.art === 'prep' ? { ...x, name: x.titel ? `${x.name}: ${x.titel}` : x.name, mahl: x.name } : x));
     const w = wTag[iso] || []; T.wasser = w.length ? w.reduce((s2, r) => s2 + (+r.ml || 0), 0) : null; T.wasser0 = T.wasser; T.wasserZeilen = w.map((r) => ({ id: r.id, ml: +r.ml || 0, name: r.name || 'Wasser' }));
   }
   const summe = (L) => L.reduce((s2, x) => ({ kcal: s2.kcal + x.kcal, p: s2.p + x.p }), { kcal: 0, p: 0 });
@@ -109,6 +120,15 @@ export function essenSoll(D, alt) {
     if (!pl || !m.eaten || m.skipped) { delete m.sid; continue; }
     Z[sid(m, 'sid', A.zeilen)] = { day: m.tag ||= h, meal_name: m.name, kcal: m.kcal, protein: m.p, carbs: m.c, fat: m.f, source: { iron2: { art: 'plan', no: m.no, plan: pl, titel: m.title || '' } } };
   }
+  // heute: gegessene Meal Preps
+  const PE = (D.prepEaten ||= {});
+  for (const mp of prepAm(D, h)) {
+    if (!PE[mp.id]) continue;
+    const o = { sid: PE[mp.id] === true ? null : PE[mp.id] };
+    Z[sid(o, 'sid', A.zeilen)] = { day: h, meal_name: mp.name, kcal: +mp.kcal || 0, protein: +mp.p || 0, carbs: +mp.c || 0, fat: +mp.f || 0, source: { iron2: { art: 'prep', id: mp.id, t: mp.time || '', titel: mp.title || '' } } };
+    PE[mp.id] = o.sid;
+  }
+  for (const id of Object.keys(PE)) if (!PE[id] || !prepAm(D, h).some((p) => p.id === id)) delete PE[id];
   // heute: Wasser (Liste, letzter Eintrag wird zurückgenommen)
   const ids = (D.wasserIds ||= []); ids.length = Math.min(ids.length, (D.water || []).length);
   (D.water || []).forEach((ml, i) => { const o = { id: ids[i] }; W[sid(o, 'id', A.wasser)] = { day: h, ml, name: 'Wasser', count_water: true }; ids[i] = o.id; });
@@ -122,7 +142,7 @@ export function essenSoll(D, alt) {
   }
   // Pläne (neue Form)
   for (const p of (D.mealPlans || {}).list || []) { const { sid: _s, ...cfg } = p; P[sid(p, 'sid', A.plaene)] = { name: p.name, kind: 'v2', config: cfg }; }
-  return { zeilen: Z, wasser: W, plaene: P, app: { essensplan: pl, essen_umgewandelt: !!D.essenUmgewandelt } };
+  return { zeilen: Z, wasser: W, plaene: P, app: { essensplan: pl, essen_umgewandelt: !!D.essenUmgewandelt, preps: D.preps || [] } };
 }
 
 const deGleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
