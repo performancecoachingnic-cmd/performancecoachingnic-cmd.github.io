@@ -18,7 +18,7 @@ const key = () => localStorage.getItem('ironlog_key') || '';
 export function leer() {
   return {
     settings: { kcal: 2200, p: 150, c: 230, f: 70, water_goal_ml: 3000, weigh_time: '07:00', photo_day: 7, photo_time: '10:15' },
-    fotos: [], eigeneUeb: [],
+    fotos: [], eigeneUeb: [], posen: null,
     weight: { today: null, last: null },
     profil: { sex: 'm', cm: null, alter: null, akt: 1.55, ziel: 'ab', tempo: 'normal', eigen: null, fett: 0.7 },
     water: [],
@@ -53,6 +53,7 @@ function ausServer(D, s, bw, tr, es, sp) {
     if (a.erinnerungen) D.erinnerungen = a.erinnerungen;
     if (a.trainingszeit) D.plan.time = a.trainingszeit;
     D.eigeneUeb = a.eigeneUeb || [];
+    D.posen = Array.isArray(a.posen) ? a.posen : null;
   }
   if (tr) trainingAusServer(D, s, ...tr);
   if (es) essenAusServer(D, s, es);
@@ -73,7 +74,7 @@ function sollStand(D, alt) {
   if (D.weight.today) gew[heuteIso()] = D.weight.today;
   return {
     settings: { kcal_target: Math.round(S.kcal), water_goal_ml: Math.round(S.water_goal_ml), weigh_time: `${S.weigh_time}:00`, height_cm: D.profil.cm || null, ...T.felder,
-      app: { makros: { p: S.p, c: S.c, f: S.f }, profil: D.profil, erinnerungen: D.erinnerungen, trainingszeit: D.plan.time, eigeneUeb: D.eigeneUeb || [], ...T.app, ...E.app, ...SP.app } },
+      app: { makros: { p: S.p, c: S.c, f: S.f }, profil: D.profil, erinnerungen: D.erinnerungen, trainingszeit: D.plan.time, eigeneUeb: D.eigeneUeb || [], ...(D.posen ? { posen: D.posen } : {}), ...T.app, ...E.app, ...SP.app } },
     gewicht: gew,
     training: T,
     essen: { zeilen: E.zeilen, wasser: E.wasser, plaene: E.plaene },

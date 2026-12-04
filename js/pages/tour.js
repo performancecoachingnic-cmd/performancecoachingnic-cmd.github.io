@@ -58,7 +58,7 @@ const T_BEREICH = {
   fortschritt: [
     { ziel: () => tKarte('Gewicht'), titel: 'Fortschritt', text: 'Gewicht mit 7-Tage-Schnitt und Tempo gegen dein Ziel. „Details“ zeigt den Verlauf.' },
     { ziel: () => tKarte('Essen diese Woche'), titel: 'Essen diese Woche', text: 'Die letzten 7 Tage auf einen Blick. Grün heißt: Kalorien im Ziel.' },
-    { ziel: () => tSel('#fotoKarte'), titel: 'Progress-Fotos', text: 'Einmal pro Woche vier Posen. Darunter siehst du jede Woche nebeneinander und kannst vergleichen.' },
+    { ziel: () => tSel('#fotoKarte'), titel: 'Progress-Fotos', text: 'Posen selbst benennen, so viele du willst, dann je Pose ein Foto pro Woche. Darunter siehst du die Wochen nebeneinander und kannst vergleichen.' },
   ],
   supps: [
     { ziel: () => tKarte('Heute'), titel: 'Supplements', text: 'Nur was heute dran ist, nach Tageszeit. Antippen hakt ab. Der Stift ändert Menge, Zeit und Rhythmus.' },

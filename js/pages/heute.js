@@ -4,7 +4,7 @@ import { ICON } from '../icons.js';
 import { esc, fmt, ic, toast, sheet, closeSheet, bar, eh, zuAnz, vonAnz } from '../core.js';
 import { trainingHeute, trainingOeffnen } from './training.js';
 import { tagesSumme, eZiel, essenAktion, eOhneLaden } from './essen.js';
-import { FO_POSEN, foDieseWoche, foTagHeute } from '../fotos.js';
+import { foPosen, foDieseWoche, foTagHeute } from '../fotos.js';
 import { suppTermine } from './mehr.js';
 
 
@@ -29,7 +29,7 @@ function eintraege(D) {
   const tr = trainingHeute(D);
   if (tr) list.push({ t: tr.time, kind: 'training', name: `Training · Tag ${tr.day_no}`, info: `${esc(tr.name)} · ${tr.exercises} Übungen`, done: tr.done });
   for (const g of suppTermine(D)) list.push({ t: g.t, kind: 'supp', z: g.zeit, name: `Supplements ${g.zeit}`, info: `${g.X.filter((x) => x.heute).length} von ${g.X.length} genommen`, done: g.X.every((x) => x.heute) });
-  if (foTagHeute(D)) { const n = foDieseWoche(D).length; list.push({ t: D.settings.photo_time || '10:15', kind: 'fotos', name: 'Progress-Fotos', info: `${n} von ${FO_POSEN.length} Posen`, done: n >= FO_POSEN.length }); }
+  if (foTagHeute(D)) { const P = foPosen(D), w = foDieseWoche(D), n = P.filter((k) => w.some((x) => x.pose === k)).length; list.push({ t: D.settings.photo_time || '10:15', kind: 'fotos', name: 'Progress-Fotos', info: P.length ? `${n} von ${P.length} Posen` : 'Posen selbst festlegen', done: P.length > 0 && n >= P.length }); }
   return list.sort((a, b) => a.t.localeCompare(b.t));
 }
 
