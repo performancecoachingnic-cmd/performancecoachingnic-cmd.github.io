@@ -1,0 +1,52 @@
+/* Iron Log – Design-Grundwerte (einzige Stelle für Farben, Schrift, Abstände) */
+@font-face{font-family:"Barlow";src:url(../fonts/barlow-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Barlow";src:url(../fonts/barlow-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url(../fonts/barlow-condensed-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+
+:root{
+  /* Flächen */
+  --bg:#dfe3e6;
+  --card:#ffffff;
+  --line:#c3cad1;
+  --line-soft:#e3e7ea;
+  --head:#14181c;
+  --head-text:#ffffff;
+  /* Text */
+  --text:#14181c;
+  --muted:#66707a;
+  /* Akzent (später pro Nutzer änderbar) */
+  --accent:#1263d6;
+  --accent-text:#ffffff;
+  --accent-soft:#e6effb;
+  /* Zustände */
+  --ok:#1f8a4c;
+  --warn:#b26a00;
+  --bad:#c0362c;
+  /* Balken */
+  --track:#e3e7ea;
+  --bar:#1263d6;
+  /* Form */
+  --radius:8px;
+  --gap:10px;
+  --pad:14px;
+  /* Schrift */
+  --font:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-head:"Barlow Condensed","Barlow",system-ui,sans-serif;
+  --fs:15px;      /* Fließtext */
+  --fs-small:13px;
+  --fs-num:18px;  /* Zahlen: mittelgroß */
+  --fs-title:22px;
+}
+
+/* Dunkel (wird per data-theme="dark" gesetzt; Feinschliff in eigener Runde) */
+:root[data-theme="dark"]{
+  --bg:#0f1215;
+  --card:#181c20;
+  --line:#2b3238;
+  --line-soft:#22282d;
+  --head:#000000;
+  --text:#e8ecef;
+  --muted:#8d97a1;
+  --accent-soft:#16263d;
+  --track:#262d33;
+}

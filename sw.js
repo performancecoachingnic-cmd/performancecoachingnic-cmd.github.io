@@ -1,28 +1,21 @@
-const C='ironlog-v21';
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','./index.html','./manifest.json','./icon.svg'])));self.skipWaiting()});
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>clients.claim())));
-// Seite: Netz zuerst (max. 2,5 s), sonst Speicher. Bilder und Rest: sofort aus dem Speicher, im Hintergrund erneuern.
-self.addEventListener('fetch',e=>{
-  const r=e.request,u=new URL(r.url);
-  if(r.method!=='GET'||u.origin!==location.origin||/\.mp4$/.test(u.pathname))return;
-  const doc=r.mode==='navigate'||/(^|\/)(index\.html)?$/.test(u.pathname);
-  const keep=!u.search;
-  if(doc){
-    e.respondWith(new Promise(res=>{
-      let done=false;const fall=()=>caches.match(r,{ignoreSearch:true}).then(m=>{if(m&&!done){done=true;res(m)}});
-      const t=setTimeout(fall,2500);
-      fetch(r).then(n=>{clearTimeout(t);if(keep){const cp=n.clone();caches.open(C).then(c=>c.put(r,cp))}if(!done){done=true;res(n)}}).catch(()=>{clearTimeout(t);fall().then(()=>{if(!done){done=true;res(new Response('offline',{status:503}))}})});
-    }));
-    return;
-  }
-  e.respondWith(caches.match(r).then(m=>{
-    const n=fetch(r).then(x=>{if(x.ok&&keep){const cp=x.clone();caches.open(C).then(c=>c.put(r,cp))}return x}).catch(()=>m);
-    return m||n;
+// Iron Log – Service Worker: App startet auch offline. Eigene Dateien: aus dem Speicher, im Hintergrund aktualisiert.
+// Server-Anfragen (andere Adresse) laufen nie über den Speicher.
+const VERSION = 'ironlog-v2';
+const START = ['./', './index.html', './app.html', './manifest.webmanifest', './css/tokens.css', './css/ui.css', './js/main.js', './icons/icon-192.png'];
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(START)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== VERSION && !x.startsWith('ironlog-alt')).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || /\/(rest|auth|functions)\/v1\//.test(u.pathname)) return;
+  e.respondWith(caches.open(VERSION).then(async (c) => {
+    const alt = await c.match(e.request, { ignoreSearch: true });
+    const neu = fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => alt);
+    return alt || neu;
   }));
 });
-self.addEventListener('push',e=>{
-  let d={title:'Iron Log',body:''};
-  try{d=e.data.json()}catch(_){}
-  e.waitUntil(self.registration.showNotification(d.title,{body:d.body,tag:d.tag,icon:'icon-192.png',badge:'icon-192.png',vibrate:[400,150,400,150,800],renotify:true,requireInteraction:true,silent:false}));
+// Erinnerungen vom Server (wie in der alten App)
+self.addEventListener('push', (e) => {
+  let d = { title: 'Iron Log', body: '' }; try { d = e.data.json(); } catch (_) { /* leer */ }
+  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, tag: d.tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', vibrate: [400, 150, 400, 150, 800], renotify: true, requireInteraction: true }));
 });
-self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(clients.openWindow('./index.html'))});
+self.addEventListener('notificationclick', (e) => { e.notification.close(); e.waitUntil(self.clients.openWindow('./')); });

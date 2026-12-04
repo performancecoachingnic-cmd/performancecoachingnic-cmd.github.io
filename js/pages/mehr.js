@@ -1,0 +1,319 @@
+// Iron Log – Mehr: Übersicht als Liste mit Gruppen. Jede Zeile öffnet eine eigene Unterseite (Entwürfe folgen einzeln).
+import { esc, fmt, ic, sheet, closeSheet, toast, eh, zuAnz, EINHEIT } from '../core.js';
+import { trainingHeute } from './training.js';
+import { eRechnerHtml, eRechnerBinden } from './essen.js';
+import { UEB } from '../data/uebungen.js';
+import { MEDAILLE } from '../data/medaillen.js';
+import { bibliothek, bibliothekNach, bibliothekAktion } from './bibliothek.js';
+import { coach, coachAktion } from './coach.js';
+import { wochencheck, wochencheckNach, wochencheckAktion, wcSichtbar, wcDieseWoche } from '../wochencheck.js';
+import { fotoNach } from '../fotos.js';
+import { abmelden } from './login.js';
+import { nachtragen, nachtragenAktion, nachtragenAenderung } from './nachtragen.js';
+
+let mSeite = null;   // offene Unterseite
+export const mehrSeite = (id) => { mSeite = id; mZ = null; };
+
+// Rang nach Einheiten gesamt
+const M_RAENGE = [[0, 'Eisen'], [50, 'Stahl'], [150, 'Titan'], [300, 'Carbon']];
+// Medaillen: echte 3D-Renders (bau/medaillen.py → bau_medaillen.py), Glanzfarbe je Rang für den Schein dahinter
+const M_GLANZ = { Eisen: '214,120,60', Stahl: '150,180,230', Titan: '255,190,60', Carbon: '140,100,255' };
+const mMedaille = (name, gr, aus) => `<img src="${MEDAILLE[name.toLowerCase()]}" alt="Medaille ${name}" style="height:${Math.round(gr * 1.25)}px;width:auto;flex:none;${aus ? 'opacity:.45;filter:saturate(.6)' : `filter:drop-shadow(0 ${Math.max(1, Math.round(gr / 30))}px ${Math.round(gr / 12)}px rgba(0,0,0,.3))`}">`;
+function mRangSeite(D) {
+  const n = D.einheitenGesamt || 0, rg = mRang(n), T = D.verlauf.training, fertig = T.slice(0, -1);
+  let serie = 0; for (let i = fertig.length - 1; i >= 0 && fertig[i][0] > 0; i--) serie++;
+  const saetze = T.reduce((a, x) => a + x[1], 0), ab = M_RAENGE.find((r) => r[1] === rg.name)[0];
+  const proz = rg.naechster ? (n - ab) / (rg.naechster[0] - ab) * 100 : 100;
+  return `<section class="card key" style="text-align:center">
+    <div style="display:flex;justify-content:center;margin:2px 0 10px;background:radial-gradient(closest-side, rgba(${M_GLANZ[rg.name]},.45), transparent)">${mMedaille(rg.name, 128)}</div>
+    <div style="font:800 28px/1 var(--font-head);text-transform:uppercase;letter-spacing:.04em">${rg.name}</div>
+    <div class="muted small" style="margin-top:4px">${n} Einheiten insgesamt</div>
+    ${rg.naechster ? `<div class="bar thick" style="margin:14px 0 6px"><i style="width:${proz}%"></i></div><div class="small">Noch <b>${rg.naechster[0] - n}</b> Einheiten bis <b>${rg.naechster[1]}</b></div>` : '<div class="small" style="margin-top:10px"><b>Höchster Rang erreicht</b></div>'}
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Alle Ränge</h2></div>
+    <div class="list">${M_RAENGE.map(([ab, name]) => { const hat = n >= ab; return `<div class="li">${mMedaille(name, 36, !hat)}
+      <div class="body"><b>${name}</b><div class="muted">ab ${ab} Einheiten</div></div>
+      <span class="small ${hat ? '' : 'muted'}">${name === rg.name ? '<b style="color:var(--accent)">Jetzt</b>' : hat ? 'erreicht' : `noch ${ab - n}`}</span></div>`; }).join('')}</div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Deine Zahlen</h2></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">
+      <div><div class="num" style="font-size:22px">${n}</div><div class="small muted">Einheiten</div></div>
+      <div><div class="num" style="font-size:22px">${fmt(saetze)}</div><div class="small muted">Sätze (12 Wo.)</div></div>
+      <div><div class="num" style="font-size:22px">${serie}</div><div class="small muted">Wochen am Stück</div></div>
+    </div>
+  </section>
+  <div class="small muted" style="margin:0 4px">Jede beendete Trainingseinheit zählt. Nachgetragene Einheiten zählen mit.</div>`;
+}
+const mRang = (n) => { let r = M_RAENGE[0], nx = null; for (const [ab, name] of M_RAENGE) { if (n >= ab) r = [ab, name]; else if (!nx) nx = [ab, name]; } return { name: r[1], naechster: nx }; };
+
+const M_GRUPPEN = (D) => {
+  const s = D.settings, supps = D.supps || [], an = Object.values(D.erinnerungen || {}).filter((e) => e.an).length, rg = mRang(D.einheitenGesamt || 0);
+  const ziel = { ab: 'Abnehmen', auf: 'Aufbauen', halten: 'Halten' }[D.profil.ziel] || '';
+  const G = D.verlauf.gewicht.slice(-7), kg = G.reduce((a, x) => a + x.kg, 0) / G.length;
+  return [
+    ['Fortschritt', [['fortschritt', 'fortschritt', 'Fortschritt', G.length ? `${fmt(zuAnz(kg), 1)} ${eh()} Schnitt · Training, Essen, Kraft` : 'Gewicht, Training, Essen, Kraft']]],
+    ...(wcSichtbar(D) ? [['Wochen-Check-in', [['wochencheck', 'check', 'Wochen-Check-in', wcDieseWoche(D) ? 'diese Woche erledigt' : 'Zahlen, Note, Wunsch für nächste Woche']]]] : []),
+    ['Ziele', [['ziele', 'ziel', 'Ziele und Rechner', `${fmt(s.kcal)} kcal · P ${s.p} g · ${ziel}`]]],
+    ['Einträge', [['supps', 'pille', 'Supplements', supps.length ? `${supps.filter((x) => x.heute && x.faellig !== false).length} von ${supps.filter((x) => x.faellig !== false).length} heute genommen` : 'Noch keine eingetragen']]],
+    ['Extras', [
+      ['bibliothek', 'buch', 'Übungsbibliothek', `${UEB.length} Übungen · Muskelkarte · zum Plan hinzufügen`],
+      ['nachtragen', 'uhr', 'Nachtragen', 'Training, Essen, Gewicht für vergangene Tage'],
+      ['ki', 'funke', 'KI-Coach', 'Fragen stellen, nur auf Befehl'],
+      ['rang', 'medaille', 'Rang', `${rg.name} · ${D.einheitenGesamt || 0} Einheiten${rg.naechster ? ` · ${rg.naechster[0] - (D.einheitenGesamt || 0)} bis ${rg.naechster[1]}` : ''}`],
+    ]],
+    ['Einstellungen', [
+      ['erinnerungen', 'glocke', 'Erinnerungen', `${an} aktiv`],
+      ['einstellungen', 'zahnrad', 'Einstellungen', `Profil, Zeiten, Darstellung · Wiegen ${D.settings.weigh_time}`],
+    ]],
+  ];
+};
+
+export function mehrKopf(D) {
+  if (mSeite) { const z = M_GRUPPEN(D).flatMap((g) => g[1]).find((x) => x[0] === mSeite); return { title: z ? z[2] : 'Mehr', sub: 'Mehr', right: `<button class="right" data-h="mzurueck" aria-label="Zurück zu Mehr">‹ Mehr</button>` }; }
+  return { title: 'Mehr', sub: 'Ziele, Einträge, Extras, Einstellungen' };
+}
+
+// ---------- Supplements ----------
+const M_ZEITEN = ['morgens', 'mittags', 'abends', 'vor dem Training', 'nach dem Training'];
+// Uhrzeit je Einnahmezeit für den Tagesplan (Heute). Vor/nach dem Training nur an Trainingstagen.
+const mPlus = (hm, min) => { const [h, m] = hm.split(':').map(Number), t = Math.max(0, Math.min(1439, h * 60 + m + min)); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+export function suppTermine(D) {
+  const tr = trainingHeute(D), L = D.supps || [];
+  const uhr = { morgens: mPlus(D.settings.weigh_time, 15), mittags: '12:30', abends: '20:00', 'vor dem Training': tr && mPlus(tr.time, -30), 'nach dem Training': tr && mPlus(tr.time, 90) };
+  return M_ZEITEN.map((z) => ({ zeit: z, t: uhr[z], X: L.filter((x) => x.zeit === z && x.faellig !== false) })).filter((g) => g.t && g.X.length);
+}
+const M_WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+function mSupps(D) {
+  const L = D.supps || [], wt = (vor) => { const d = new Date(); d.setDate(d.getDate() - vor); return M_WT[d.getDay()]; };
+  if (!L.length) return `<section class="card"><div class="empty"><b>Noch keine Supplements</b>Trag ein, was du regelmäßig nimmst, und hak es jeden Tag ab.<br><button class="btn primary" data-h="msneu">${ic('plus', 16)} Supplement</button></div></section>`;
+  const F = L.filter((x) => x.faellig !== false), nicht = L.filter((x) => x.faellig === false), offen = F.filter((x) => !x.heute).length;
+  const gruppen = M_ZEITEN.map((z) => [z, F.filter((x) => x.zeit === z)]).filter((g) => g[1].length);
+  const wtTxt = (x) => (x.tage && x.tage.length < 7 ? x.tage.map((w) => M_WT[w % 7]).join(', ') : '');
+  return `<section class="card">
+    <div class="card-h"><h2>Heute</h2><span class="meta">${offen ? `${offen} offen` : 'alles genommen'}</span></div>
+    ${gruppen.map(([z, X]) => `<div class="small muted" style="margin:10px 0 2px">${z[0].toUpperCase() + z.slice(1)}</div>
+    <div class="list">${X.map((x) => `<div class="li${x.heute ? ' done' : ''}">
+      <span class="check${x.heute ? ' on' : ''}" role="checkbox" aria-checked="${x.heute}" tabindex="0" aria-label="${esc(x.name)} genommen" data-h="mshak" data-id="${x.id}">${ic('check')}</span>
+      <div class="body"><b>${esc(x.name)}</b> <span class="muted">${esc(x.menge)}</span></div>
+      <button class="btn ghost small" data-h="msedit" data-id="${x.id}" aria-label="${esc(x.name)} bearbeiten">${ic('pen', 16)}</button></div>`).join('')}</div>`).join('')}
+    ${nicht.length ? `<details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Heute nicht dran (${nicht.length})</summary><div class="list">${nicht.map((x) => `<div class="li"><div class="body"><b>${esc(x.name)}</b> <span class="muted">${esc(x.menge)}${wtTxt(x) ? ` · ${wtTxt(x)}` : ''}</span></div>
+      <button class="btn ghost small" data-h="msedit" data-id="${x.id}" aria-label="${esc(x.name)} bearbeiten">${ic('pen', 16)}</button></div>`).join('')}</div></details>` : ''}
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Letzte 7 Tage</h2></div>
+    <div style="display:grid;grid-template-columns:1fr repeat(7,22px) 44px;gap:6px;align-items:center">
+      <span></span>${[6, 5, 4, 3, 2, 1, 0].map((v) => `<span class="small ${v ? 'muted' : ''}" style="text-align:center;font-size:11px;${v ? '' : 'font-weight:700;color:var(--accent)'}">${wt(v)}</span>`).join('')}<span></span>
+      ${L.map((x) => { const t = [...(x.woche || []).slice(-6), x.faellig === false ? null : x.heute ? 1 : 0]; while (t.length < 7) t.unshift(0); const n = t.filter(Boolean).length, soll = t.filter((g) => g !== null).length; return `
+      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)}</span>
+      ${t.map((g, i) => (g === null ? '<span class="muted" style="text-align:center">–</span>' : `<span style="width:16px;height:16px;margin:auto;border-radius:50%;${g ? 'background:var(--accent)' : 'border:1.5px solid var(--line)'}${i === 6 && !g ? ';border-style:dashed' : ''}"></span>`)).join('')}
+      <b class="tab small" style="text-align:right">${n}/${soll}</b>`; }).join('')}
+    </div>
+  </section>
+  <button class="btn block" data-h="msneu">${ic('plus', 16)} Supplement hinzufügen</button>`;
+}
+function mSuppSheet(D, x, loeschen) {
+  const neu = !x; x = x || { name: '', menge: '', zeit: 'morgens' };
+  if (loeschen) return sheet(`<h2>${esc(x.name)} löschen?</h2><div class="muted small">Der Eintrag verschwindet aus der Liste. Was du bisher genommen hast, bleibt gespeichert.</div>
+    <div class="btns" style="margin-top:14px"><button class="btn" data-h="msedit" data-id="${x.id}">Abbrechen</button><button class="btn primary" data-h="msdelja" data-id="${x.id}" style="background:var(--bad);border-color:var(--bad)">Löschen</button></div>`);
+  sheet(`<h2>${neu ? 'Supplement hinzufügen' : 'Supplement ändern'}</h2>
+    <div class="field" style="margin-top:12px"><label for="ms_n">Name</label><input id="ms_n" class="input" value="${esc(x.name)}" placeholder="z. B. Kreatin"></div>
+    <div class="field" style="margin-top:10px"><label for="ms_m">Menge</label><input id="ms_m" class="input" value="${esc(x.menge)}" placeholder="z. B. 5 g oder 2 Kapseln"></div>
+    <div class="field" style="margin-top:10px"><label>Wann</label><div class="row" style="gap:6px;flex-wrap:wrap">${M_ZEITEN.map((z) => `<button class="chip${z === x.zeit ? ' on' : ''}" data-h="mszeit" data-z="${z}" style="${z === x.zeit ? 'background:var(--accent);color:var(--accent-text);border-color:var(--accent)' : ''}">${z}</button>`).join('')}</div></div>
+    <div class="btns" style="margin-top:16px">${neu ? '<button class="btn" data-close>Abbrechen</button>' : `<button class="btn" data-h="msdel" data-id="${x.id}" style="color:var(--bad)">Löschen</button>`}<button class="btn primary" data-h="mssave" data-id="${x.id || ''}">Speichern</button></div>`);
+}
+
+// ---------- Ziele und Rechner ----------
+// Grundziel = gilt, wenn kein Essensplan aktiv ist (ein Plan hat eigene Ziele). Rechner füllt die Felder, gespeichert wird erst mit „Speichern“.
+let mZ = null;
+const M_ZF = [['kcal', 'kcal', ''], ['p', 'Protein', 'g'], ['c', 'Carbs', 'g'], ['f', 'Fett', 'g']];
+function mZiele(D) {
+  const s = D.settings, z = mZ.ziel, pl = (D.mealPlans.list || []).find((x) => x.id === D.mealPlans.active);
+  const feld = (k, l, v) => `<div class="field"><label for="z_${k}">${l}</label><input id="z_${k}" class="input" inputmode="numeric" value="${v}"></div>`;
+  const geaendert = M_ZF.some(([k]) => z[k] !== s[k]) || z.water_goal_ml !== s.water_goal_ml;
+  return `<section class="card">
+    <div class="card-h"><h2>Grundziel pro Tag</h2></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${M_ZF.map(([k, l]) => feld(k, l, z[k])).join('')}</div>
+    <div class="small muted" id="zCheck" style="margin-top:6px"></div>
+    <div class="field" style="margin-top:10px;max-width:50%"><label for="z_w">Wasser</label><div class="row" style="gap:4px"><input id="z_w" class="input" inputmode="decimal" value="${String(z.water_goal_ml / 1000).replace('.', ',')}"><span class="muted small">Liter</span></div></div>
+    ${pl ? `<div class="small" style="margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--accent-soft)">Aktiver Essensplan „${esc(pl.name)}“ hat eigene Ziele (${fmt(pl.ziel.kcal)} kcal). Das Grundziel gilt, wenn du ohne Plan trackst.</div>` : ''}
+    <div class="btns" style="margin-top:12px"><button class="btn" data-h="mzreset" ${geaendert ? '' : 'disabled'}>Zurücksetzen</button><button class="btn primary" data-h="mzsave" ${geaendert ? '' : 'disabled'}>Speichern</button></div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Ziel-Rechner</h2></div>
+    <div class="small muted">Rechnet aus Gewicht, Größe, Alter und Aktivität deinen Bedarf. „Werte übernehmen“ trägt sie oben ein.</div>
+    <div id="mRechner">${eRechnerHtml(D, mZ)}</div>
+  </section>`;
+}
+function mZieleBinden(D, render) {
+  const z = mZ.ziel, lese = () => { for (const [k] of M_ZF) { const v = Math.round(+document.getElementById('z_' + k).value || 0); if (v > 0) z[k] = v; } const w = parseFloat(document.getElementById('z_w').value.replace(',', '.')); if (w > 0) z.water_goal_ml = Math.round(w * 1000); };
+  const pruef = () => { lese(); const k = z.p * 4 + z.c * 4 + z.f * 9, d = k - z.kcal;
+    document.getElementById('zCheck').innerHTML = Math.abs(d) <= z.kcal * 0.03 ? `Makros ergeben ${fmt(k)} kcal, passt.` : `<span style="color:var(--warn)">Makros ergeben ${fmt(k)} kcal (${d > 0 ? '+' : ''}${fmt(d)} zum Ziel).</span>`;
+    const s = D.settings, g = M_ZF.some(([q]) => z[q] !== s[q]) || z.water_goal_ml !== s.water_goal_ml;
+    document.querySelectorAll('[data-h=mzsave],[data-h=mzreset]').forEach((b) => { b.disabled = !g; }); };
+  document.querySelectorAll('[id^=z_]').forEach((i) => (i.oninput = pruef)); pruef();
+  // Rechner trägt in die Felder ein (z_kcal …), danach neu zeichnen mit den Feldwerten
+  eRechnerBinden(D, mZ, () => { lese(); const y = window.scrollY; render(); window.scrollTo(0, y); });
+}
+
+// ---------- Einstellungen ----------
+// Änderungen gelten sofort, mit Rückgängig. Darstellung bleibt im Gerät gespeichert.
+export function themaSetzen(t) {
+  const dunkel = t === 'dunkel' || (t === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  if (dunkel) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+}
+const mThema = () => { try { return localStorage.getItem('ironlog_theme') || 'hell'; } catch (e) { return 'hell'; } };
+function mEinst(D) {
+  const P = D.profil, S = D.settings, seg = (h, wert, opts) => `<div class="seg">${opts.map(([k, l]) => `<button class="${wert === k ? 'on' : ''}" data-h="${h}" data-k="${k}">${l}</button>`).join('')}</div>`;
+  const zeile = (l, inner, sub) => `<div class="li" style="gap:10px"><div class="body"><b>${l}</b>${sub ? `<div class="muted">${sub}</div>` : ''}</div>${inner}</div>`;
+  const inp = (id, v, w, attr = 'inputmode="numeric"') => `<input class="input" style="width:${w}px;text-align:right" data-tc="${id}" value="${esc(v)}" ${attr}>`;
+  let mail = ''; try { mail = localStorage.getItem('ironlog_email') || ''; } catch (e) { /* kein Speicher */ }
+  return `<section class="card">
+    <div class="card-h"><h2>Konto</h2></div>
+    <div class="li" style="gap:10px"><div class="body"><b>${esc(mail || 'Angemeldet')}</b><div class="muted">Anmeldung per E-Mail-Code</div></div><button class="btn small" data-h="meabmelden">Abmelden</button></div>
+    <div class="li" style="gap:10px"><div class="body"><b>Tour</b><div class="muted">Die App noch mal erklärt bekommen</div></div><button class="btn small" data-h="metour">Tour ansehen</button></div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Profil</h2><span class="meta">für den Rechner</span></div>
+    ${seg('mesex', P.sex, [['m', 'Mann'], ['w', 'Frau']])}
+    <div class="list" style="margin-top:6px">
+      ${zeile('Größe', `<div class="row" style="gap:4px">${inp('cm', P.cm, 76)}<span class="muted small" style="width:22px">cm</span></div>`)}
+      ${zeile('Alter', `<div class="row" style="gap:4px">${inp('alter', P.alter, 76)}<span class="muted small" style="width:22px">J.</span></div>`)}
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Zeiten</h2></div>
+    <div class="list">
+      ${zeile('Wiegen', inp('weigh_time', S.weigh_time, 104, 'type="time" lang="de"'), 'Morgens nüchtern · steht im Tagesplan')}
+      ${zeile('Training', inp('train_time', D.plan.time, 104, 'type="time" lang="de"'), 'Uhrzeit im Tagesplan an Trainingstagen')}
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Darstellung</h2></div>
+    ${seg('methema', mThema(), [['hell', 'Hell'], ['dunkel', 'Dunkel'], ['system', 'Wie Gerät']])}
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Einheiten</h2></div>
+    ${zeile('Gewicht', `<div style="width:150px">${seg('meeinheit', eh(), [['kg', 'kg'], ['lb', 'lb']])}</div>`, 'Körpergewicht, Training, Kraft')}
+    <div class="list">${zeile('Energie', '<span class="muted">kcal</span>')}${zeile('Woche', '<span class="muted">Mo–So</span>')}</div>
+  </section>
+  ${mInstallKarte()}`;
+}
+// App auf den Startbildschirm: Android/Chrome direkt per Knopf, iPhone mit kurzer Anleitung
+const mInstalliert = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const mIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+function mInstallKarte() {
+  const inhalt = mInstalliert() ? '<div class="muted">Iron Log ist installiert und startet vom Startbildschirm.</div>'
+    : window.ironlogInstall ? '<div class="muted" style="margin-bottom:10px">Als eigene App auf den Startbildschirm, ohne Browserleiste, startet auch offline.</div><button class="btn primary block" data-h="meinstall">App installieren</button>'
+    : mIos() ? '<div class="muted">In Safari unten auf <b>Teilen</b> (Quadrat mit Pfeil) tippen, dann <b>„Zum Home-Bildschirm“</b>.</div>'
+    : '<div class="muted">Im Browser-Menü (⋮) auf <b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b> tippen.</div>';
+  return `<section class="card"><div class="card-h"><h2>App installieren</h2></div>${inhalt}</section>`;
+}
+
+// ---------- Erinnerungen ----------
+const M_ER = [['wiegen', 'Wiegen'], ['training', 'Training'], ['mahlzeiten', 'Mahlzeiten'], ['wasser', 'Wasser'], ['supps', 'Supplements']];
+function mErWann(D, k) {
+  const E = D.erinnerungen[k];
+  if (k === 'wiegen') return `${D.settings.weigh_time} · zur Wiegezeit`;
+  if (k === 'training') return `${E.vorher ? `${mPlus(D.plan.time, -E.vorher)} · ${E.vorher} Min. vorher` : `${D.plan.time} · zum Start`} · nur an Trainingstagen`;
+  if (k === 'mahlzeiten') return 'Zu jeder Mahlzeit im Essensplan';
+  if (k === 'wasser') return `Alle ${E.alle} Std. von ${E.von} bis ${E.bis}`;
+  const t = suppTermine(D).map((g) => g.t); return t.length ? `${t.join(' · ')} · zu den Einnahmezeiten` : 'Keine Supplements eingetragen';
+}
+function mErinnerungen(D) {
+  const E = D.erinnerungen;
+  return `<section class="card">
+    <div class="card-h"><h2>Mitteilungen</h2><span class="meta">${Object.values(E).filter((x) => x.an).length} aktiv</span></div>
+    <div class="list">${M_ER.map(([k, l]) => `<div class="li">
+      <span class="check${E[k].an ? ' on' : ''}" role="checkbox" aria-checked="${E[k].an}" tabindex="0" aria-label="Erinnerung ${l}" data-h="meran" data-k="${k}">${ic('check')}</span>
+      <div class="body"${E[k].an ? '' : ' style="opacity:.55"'}><b>${l}</b><div class="muted">${mErWann(D, k)}</div></div>
+      ${k === 'training' || k === 'wasser' ? `<button class="btn ghost small" data-h="meredit" data-k="${k}" aria-label="${l} einstellen">${ic('pen', 16)}</button>` : ''}</div>`).join('')}</div>
+  </section>
+  <div class="small muted" style="margin:0 4px">Kommt als Mitteilung aufs Handy. Uhrzeiten änderst du bei Einstellungen, im Essensplan und bei Supplements. In der Vorschau kommen noch keine Mitteilungen.</div>`;
+}
+function mErSheet(D, k) {
+  const E = D.erinnerungen[k], chips = (h, wert, opts) => `<div class="row" style="gap:6px;flex-wrap:wrap">${opts.map(([v, l]) => `<button class="chip${v === wert ? ' on' : ''}" data-h="${h}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  if (k === 'training') return sheet(`<h2>Training</h2><div class="muted small">Wann erinnern?</div><div style="margin-top:12px">${chips('mervor', E.vorher, [[0, 'Zum Start'], [15, '15 Min. vorher'], [30, '30 Min. vorher'], [60, '1 Std. vorher']])}</div>
+    <button class="btn primary block" style="margin-top:16px" data-close>Fertig</button>`, true);
+  sheet(`<h2>Wasser</h2><div class="muted small">Wie oft erinnern?</div><div style="margin-top:12px">${chips('meralle', E.alle, [[1, 'Jede Std.'], [2, 'Alle 2 Std.'], [3, 'Alle 3 Std.']])}</div>
+    <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+      <div class="field"><label for="mer_von">Von</label><input id="mer_von" class="input" type="time" lang="de" value="${E.von}"></div>
+      <div class="field"><label for="mer_bis">Bis</label><input id="mer_bis" class="input" type="time" lang="de" value="${E.bis}"></div></div>
+    <button class="btn primary block" style="margin-top:16px" data-h="merwfertig">Fertig</button>`, true);
+}
+
+export function mehrAenderung(el, D, render) {
+  if (mSeite === 'nachtragen') return nachtragenAenderung(el, D, render);
+  const k = el.dataset.tc, v = el.value.trim(), P = D.profil, S = D.settings;
+  const setze = (obj, key, neu, text) => { const alt = obj[key]; if (alt === neu) return; obj[key] = neu; render(); toast(text, () => { obj[key] = alt; }, render); };
+  if (k === 'cm' || k === 'alter') { const n = Math.round(+v.replace(',', '.')); if (!(n > 0 && n < (k === 'cm' ? 250 : 110))) { render(); toast('Bitte eine gültige Zahl'); return; } setze(P, k, n, k === 'cm' ? `Größe ${n} cm` : `Alter ${n} Jahre`); }
+  if (k === 'weigh_time' && /^\d\d:\d\d$/.test(v)) setze(S, 'weigh_time', v, `Wiegen um ${v}`);
+  if (k === 'train_time' && /^\d\d:\d\d$/.test(v)) setze(D.plan, 'time', v, `Training um ${v}`);
+}
+
+export function mehrNach(D, render) { if (mSeite === 'ziele' && mZ) mZieleBinden(D, render); if (mSeite === 'bibliothek') bibliothekNach(); if (mSeite === 'wochencheck') { wochencheckNach(); fotoNach(D, render); } }
+
+export function mehr(D) {
+  if (mSeite === 'ziele') { if (!mZ) mZ = { ziel: { ...D.settings }, r: { kg: D.weight.today || D.weight.last || 80, ...D.profil } }; return mZiele(D); }
+  if (mSeite === 'supps') return mSupps(D);
+  if (mSeite === 'einstellungen') return mEinst(D);
+  if (mSeite === 'erinnerungen') return mErinnerungen(D);
+  if (mSeite === 'nachtragen') return nachtragen(D);
+  if (mSeite === 'bibliothek') return bibliothek(D);
+  if (mSeite === 'rang') return mRangSeite(D);
+  if (mSeite === 'ki') return coach(D);
+  if (mSeite === 'wochencheck') return wochencheck(D);
+  if (mSeite) return `<section class="card"><div class="empty"><b>Entwurf folgt</b>Diese Seite baue ich als Nächstes einzeln und zeige sie dir.</div></section>`;
+  return M_GRUPPEN(D).map(([titel, zeilen]) => `<section class="card">
+    <div class="card-h"><h2>${titel}</h2></div>
+    <div class="list">${zeilen.map(([id, icon, name, sub]) => `
+      <button class="li pick" data-h="mseite" data-a="${id}">
+        <span style="width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)">${ic(icon, 20)}</span>
+        <div class="body"><b>${name}</b><div class="muted">${esc(sub)}</div></div>
+        <span class="muted">${ic('chev', 16)}</span></button>`).join('')}</div>
+  </section>`).join('');
+}
+
+export function mehrAktion(el, D, render, go) {
+  const h = el.dataset.h;
+  if (mSeite === 'nachtragen' && /^n/.test(h)) return nachtragenAktion(el, D, render);
+  if (mSeite === 'bibliothek' && /^b/.test(h)) return bibliothekAktion(el, D, render);
+  if (mSeite === 'ki' && /^c/.test(h)) return coachAktion(el, D, render);
+  if (mSeite === 'wochencheck' && /^wc/.test(h)) return wochencheckAktion(el, D, render);
+  if (h === 'mseite' && el.dataset.a === 'fortschritt') { go('fortschritt'); window.scrollTo(0, 0); return; }
+  if (h === 'mseite') { mZ = null; mSeite = el.dataset.a; render(); window.scrollTo(0, 0); }
+  const L = D.supps = D.supps || [], finde = () => L.find((x) => String(x.id) === el.dataset.id);
+  if (h === 'mshak') { const x = finde(); x.heute = !x.heute; render(); }
+  if (h === 'msneu') mSuppSheet(D, null);
+  if (h === 'msedit') mSuppSheet(D, finde());
+  if (h === 'mszeit') el.parentNode.querySelectorAll('.chip').forEach((c) => { const on = c === el; c.classList.toggle('on', on); c.style.cssText = on ? 'background:var(--accent);color:var(--accent-text);border-color:var(--accent)' : ''; });
+  if (h === 'mssave') {
+    const n = document.getElementById('ms_n').value.trim(), m = document.getElementById('ms_m').value.trim(), z = (document.querySelector('.sheet .chip.on') || {}).dataset?.z || 'morgens';
+    if (!n) { document.getElementById('ms_n').focus(); return; }
+    const x = finde();
+    if (x) Object.assign(x, { name: n, menge: m, zeit: z }); else L.push({ id: Date.now(), name: n, menge: m, zeit: z, heute: false, woche: [], faellig: true });
+    closeSheet(); render(); toast(x ? 'Gespeichert' : `${n} hinzugefügt`);
+  }
+  if (h === 'msdel') mSuppSheet(D, finde(), true);
+  if (h === 'msdelja') { const i = L.findIndex((x) => String(x.id) === el.dataset.id), alt = L[i]; L.splice(i, 1); closeSheet(); render(); toast(`${alt.name} gelöscht`, () => L.splice(i, 0, alt), render); }
+  if (h === 'mzsave') {
+    const alt = { ...D.settings }; Object.assign(D.settings, { kcal: mZ.ziel.kcal, p: mZ.ziel.p, c: mZ.ziel.c, f: mZ.ziel.f, water_goal_ml: mZ.ziel.water_goal_ml }); render();
+    toast(`Grundziel gespeichert: ${fmt(D.settings.kcal)} kcal`, () => { Object.assign(D.settings, alt); mZ.ziel = { ...alt }; }, render);
+  }
+  if (h === 'mzreset') { mZ.ziel = { ...D.settings }; render(); }
+  if (h === 'mesex') { const alt = D.profil.sex; D.profil.sex = el.dataset.k; render(); if (alt !== D.profil.sex) toast(D.profil.sex === 'm' ? 'Mann' : 'Frau', () => { D.profil.sex = alt; }, render); }
+  if (h === 'meran') { const E = D.erinnerungen[el.dataset.k]; E.an = !E.an; render(); toast(`Erinnerung ${M_ER.find((x) => x[0] === el.dataset.k)[1]} ${E.an ? 'an' : 'aus'}`, () => { E.an = !E.an; }, render); }
+  if (h === 'meredit') mErSheet(D, el.dataset.k);
+  if (h === 'mervor') { D.erinnerungen.training.vorher = +el.dataset.v; mErSheet(D, 'training'); render(); }
+  if (h === 'meralle') { D.erinnerungen.wasser.alle = +el.dataset.v; mErSheet(D, 'wasser'); render(); }
+  if (h === 'merwfertig') { const E = D.erinnerungen.wasser, v = document.getElementById('mer_von').value, b = document.getElementById('mer_bis').value; if (v && b && v < b) { E.von = v; E.bis = b; closeSheet(); render(); } else toast('„Von“ muss vor „Bis“ liegen'); }
+  if (h === 'meeinheit') { const alt = eh(); EINHEIT.lb = el.dataset.k === 'lb'; try { localStorage.setItem('ironlog_einheit', eh()); } catch (e) { /* kein Speicher */ } render(); if (alt !== eh()) toast(`Gewichte in ${eh()}`); }
+  if (h === 'methema') { try { localStorage.setItem('ironlog_theme', el.dataset.k); } catch (e) { /* kein Speicher */ } themaSetzen(el.dataset.k); render(); }
+  if (h === 'meinstall' && window.ironlogInstall) { const e = window.ironlogInstall; e.prompt(); e.userChoice.then((r) => { if (r.outcome === 'accepted') { window.ironlogInstall = null; render(); toast('Iron Log installiert'); } }); }
+  if (h === 'metour' && window.ironlogTour) window.ironlogTour();
+  if (h === 'meabmelden') sheet(`<h2>Abmelden?</h2><div class="muted">Auf diesem Gerät wirst du abgemeldet. Deine Daten bleiben im Konto, mit deiner E-Mail kommst du jederzeit wieder rein.</div>
+    <div class="btns" style="margin-top:14px"><button class="btn" data-close>Abbrechen</button><button class="btn primary" data-h="meabmeldenja">Abmelden</button></div>`);
+  if (h === 'meabmeldenja') { closeSheet(); abmelden(); location.reload(); }
+  if (h === 'mzurueck') { mSeite = null; render(); window.scrollTo(0, 0); }
+}

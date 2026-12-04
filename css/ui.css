@@ -1,0 +1,209 @@
+/* Iron Log – Grundbausteine. Seiten nutzen nur diese Klassen. */
+*{box-sizing:border-box;margin:0;padding:0}
+/* kein Nachfedern/Überscrollen am Seitenende (Nic 03.12.2026) */
+html{background:var(--bg);overscroll-behavior:none}
+html,body{overscroll-behavior-y:none}
+body{background:var(--bg);color:var(--text);font:400 var(--fs)/1.4 var(--font);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+
+/* ---------- Gerüst ---------- */
+.app{max-width:560px;margin:0 auto;min-height:100vh}
+.top{position:sticky;top:0;z-index:5;background:var(--head);color:var(--head-text);display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) var(--pad) 12px}
+.top h1{font:700 var(--fs-title)/1 var(--font-head);text-transform:uppercase;letter-spacing:.04em}
+.top .sub{color:#aab3bb;font-size:var(--fs-small)}
+.top .right{font:600 var(--fs-num)/1 var(--font);text-align:right}
+.top .right small{display:block;color:#aab3bb;font:400 11px/1.2 var(--font);text-transform:uppercase;letter-spacing:.06em}
+.main{padding:var(--gap) var(--gap) calc(84px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:var(--gap)}
+.nav{position:fixed;z-index:5;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{cursor:pointer;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;color:var(--muted);font:600 11px/1 var(--font);text-transform:uppercase;letter-spacing:.05em}
+.nav button svg{width:22px;height:22px}
+.nav button.on{color:var(--accent)}
+
+/* ---------- Karte ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:var(--pad)}
+.card.key{border-left:4px solid var(--accent);padding-left:calc(var(--pad) - 3px)}
+.card-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+.card-h h2{font:700 15px/1 var(--font-head);text-transform:uppercase;letter-spacing:.06em}
+.card-h .meta{color:var(--muted);font-size:var(--fs-small)}
+.sec{font:700 13px/1 var(--font-head);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:6px 2px -2px}
+
+/* ---------- Text und Zahlen ---------- */
+.muted{color:var(--muted)}
+.small{font-size:var(--fs-small)}
+.num{font:600 var(--fs-num)/1.1 var(--font);font-variant-numeric:tabular-nums}
+.num small{font:400 var(--fs-small)/1 var(--font);color:var(--muted);margin-left:2px}
+.tab{font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:8px}
+.between{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+
+/* ---------- Knöpfe (nur drei Arten) ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:var(--radius);border:1px solid var(--line);background:var(--card);color:var(--text);font:600 14px/1 var(--font);cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+.btn.ghost{border-color:transparent;background:none;color:var(--accent);padding:0 8px}
+.btn.small{min-height:32px;padding:0 10px;font-size:13px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:active:not(:disabled){filter:brightness(.94)}
+.btns{display:flex;gap:8px}
+.btns .btn{flex:1}
+
+/* ---------- Balken ---------- */
+.bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--bar);border-radius:3px}
+.bar.thick{height:10px;border-radius:5px}
+.bar.over i{background:var(--warn)}
+.meter{display:grid;gap:5px}
+.meter .between span:last-child{font-variant-numeric:tabular-nums}
+
+/* ---------- Listen ---------- */
+.list{display:flex;flex-direction:column}
+.li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line-soft)}
+.li:first-child{border-top:0;padding-top:2px}
+.li .time{width:44px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums;font-size:var(--fs-small)}
+.li .body{flex:1;min-width:0}
+.li .body b{font-weight:600}
+.li .body .muted{font-size:var(--fs-small)}
+.li.done .body{color:var(--muted)}
+.li.done .body b{font-weight:400;text-decoration:line-through}
+.chev{color:var(--muted);flex:none}
+
+/* Haken */
+.check{width:26px;height:26px;flex:none;border-radius:6px;border:1.5px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer}
+.check svg{width:16px;height:16px;opacity:0}
+.check.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.check.on svg{opacity:1}
+
+/* ---------- Chips / Schnelltasten ---------- */
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:32px;padding:0 10px;border-radius:16px;border:1px solid var(--line);background:var(--card);font:600 13px/1 var(--font);display:inline-flex;align-items:center;cursor:pointer}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+
+/* Umschalter (Unterseiten) */
+.seg{display:flex;background:var(--track);border-radius:var(--radius);padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;min-height:32px;border-radius:6px;font:600 13px/1 var(--font);color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+
+/* ---------- Eingaben ---------- */
+.field{display:grid;gap:4px}
+.field label{font-size:var(--fs-small);color:var(--muted)}
+.input{min-height:40px;width:100%;padding:0 10px;border-radius:var(--radius);border:1px solid var(--line);background:var(--card);font-variant-numeric:tabular-nums}
+.input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+
+/* Satzzeile im Training */
+.setrow{display:grid;grid-template-columns:22px 1fr 1fr 26px;gap:8px;align-items:center;padding:6px 0}
+.setrow .n{color:var(--muted);font-variant-numeric:tabular-nums;font-size:var(--fs-small)}
+.setrow .last{grid-column:2/4;margin-top:-2px;font-size:12px;color:var(--muted)}
+
+/* ---------- Kennzahlen ---------- */
+.kpi{display:grid;gap:2px}
+.kpi .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+
+/* ---------- Zustände ---------- */
+.empty{text-align:center;padding:22px 10px;color:var(--muted)}
+.empty b{display:block;color:var(--text);margin-bottom:4px}
+.empty .btn{margin-top:12px}
+.alert{border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:var(--radius);background:var(--card);padding:10px 12px;font-size:var(--fs-small)}
+.alert.info{border-left-color:var(--accent)}
+.alert b{display:block;font-size:var(--fs);margin-bottom:2px}
+.badge{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:10px;background:var(--track);color:var(--muted);font:600 11px/1 var(--font);text-transform:uppercase;letter-spacing:.04em}
+.badge.accent{background:var(--accent-soft);color:var(--accent)}
+.toast{z-index:9;white-space:nowrap;position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--head);color:#fff;border-radius:var(--radius);padding:10px 14px;font-size:14px;display:flex;gap:14px;align-items:center}
+.toast button{border:0;background:none;color:#8fb8ff;font-weight:600}
+
+.check,.chip,.seg button{cursor:pointer;user-select:none}
+.toast[hidden]{display:none}
+
+/* ---------- Blatt (Dialog von unten) ---------- */
+.sheet-bg{position:fixed;inset:0;z-index:20;background:rgba(20,24,28,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet-bg[hidden]{display:none}
+.sheet{overscroll-behavior:contain;width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--card);border-radius:12px 12px 0 0;padding:var(--pad) var(--pad) calc(var(--pad) + env(safe-area-inset-bottom))}
+.sheet h2{font:700 20px/1.1 var(--font-head);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.sheet h3{font:700 14px/1 var(--font-head);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 8px}
+.sheet ol,.sheet ul{padding-left:20px;display:grid;gap:6px}
+.top .right{cursor:pointer;background:none;border:0;color:inherit}
+.li .body .tag{margin-left:6px;vertical-align:1px}
+
+/* ---------- Übung im Training (aufklappbar) ---------- */
+.card.ex{padding:0}
+.ex-h{width:100%;display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:var(--pad);border:0;background:none;text-align:left;cursor:pointer}
+.ex-h .ex-n{min-width:0}
+.ex-h .ex-n b{font-weight:600}
+.ex-h .ex-n .badge{margin-left:6px;vertical-align:1px}
+.ex-h .meta{color:var(--muted);font-size:var(--fs-small);white-space:nowrap}
+.ex-b{padding:0 var(--pad) var(--pad);margin-top:-4px}
+.card.ex.open .ex-h .meta{color:var(--accent)}
+.input.done-in{display:flex;align-items:center;background:var(--line-soft);border-color:transparent;font-weight:600}
+.setrow .last b{color:var(--text);font-weight:600}
+.top .right.go{color:#8fb8ff}
+textarea.input{font:inherit;resize:vertical}
+
+/* ---------- Plan bearbeiten ---------- */
+.daytabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.daytabs button{flex:none;display:grid;gap:3px;min-width:74px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);text-align:left;cursor:pointer}
+.daytabs button b{font:700 14px/1 var(--font-head);text-transform:uppercase;letter-spacing:.05em}
+.daytabs button span{font-size:12px;color:var(--muted);white-space:nowrap}
+.daytabs button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.daytabs button.on b{color:var(--accent)}
+.step{display:grid;gap:4px}
+.step .lbl{font-size:12px;color:var(--muted)}
+.step-c{display:flex;align-items:center;justify-content:space-between;gap:4px;border:1px solid var(--line);border-radius:var(--radius);padding:3px}
+.step-c .btn{border:0;min-width:34px;padding:0;font-size:18px}
+.step-c b{font-weight:600;white-space:nowrap}
+.chip.part{background:var(--card)}
+.li.pick{width:100%;border-left:0;border-right:0;border-bottom:0;background:none;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);display:inline-block;animation:spin .8s linear infinite;vertical-align:-3px}@keyframes spin{to{transform:rotate(360deg)}}
+.fs-tip{position:absolute;top:-6px;background:var(--text);color:var(--card);font-size:12px;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+#mRechner>.card{border:0;padding:0!important;margin:0!important;background:none}
+#mRechner>.card>.between:first-child{display:none}
+#mRechner>.card>.seg:nth-child(2){margin-top:12px!important}
+
+/* Anmeldung: ganze Seite ohne Kopf und Leiste */
+.main.login{padding:0;gap:0;min-height:100vh;background:var(--card)}
+/* Tour: Stelle hervorheben, Rest abdunkeln, Erklärung in einer Blase */
+#tour{position:fixed;inset:0;z-index:40}
+.tour-loch{position:fixed;border-radius:12px;box-shadow:0 0 0 2px var(--accent),0 0 0 9999px rgba(10,12,14,.66);transition:all .25s ease;pointer-events:none}
+.tour-blase{position:fixed;background:var(--card);color:var(--text);border-radius:14px;padding:14px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;gap:6px;transition:top .25s ease}
+.tour-blase b{font:700 19px/1.1 var(--font-head);text-transform:uppercase;letter-spacing:.04em}
+.tour-zahl{font-size:12px;color:var(--accent);font-weight:600}
+.tour-knoepfe{display:flex;gap:8px;align-items:center;margin-top:6px}
+/* 3D-Körper (Fortschritt) */
+
+/* ---------- 3D-Muskel-Studio (Vorlage „IronLog Muskel-Studio“, immer dunkel) ---------- */
+.k3-karte{background:#0b0d12;color:#e8ecf3;border-color:#1c212c}
+.k3-karte .card-h h2{color:#fff}.k3-karte .meta{color:#8c95a8}
+.k3-tage{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.k3-tage button,.k3-tabs button,.k3-knoepfe button{border:1px solid #2a3140;background:#141821;color:#c9d1df;border-radius:999px;min-height:34px;padding:0 14px;font:600 13px/1 var(--font);white-space:nowrap;cursor:pointer}
+.k3-tage button.on,.k3-tabs button.on,.k3-knoepfe button.on{background:#e8ecf3;color:#0b0d12;border-color:#e8ecf3}
+.k3-buehne{position:relative;height:66vh;max-height:560px;min-height:380px;border-radius:20px;overflow:hidden;background:#12151d;margin:0 -4px}
+.k3-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+.k3-hint{position:absolute;top:12px;left:0;right:0;text-align:center;font-size:12px;color:#aab3c5;pointer-events:none;text-shadow:0 1px 3px #000}
+.k3-knoepfe{position:absolute;left:10px;right:10px;bottom:12px;display:flex;gap:6px;justify-content:center}
+.k3-knoepfe button{background:rgba(20,24,33,.85);backdrop-filter:blur(6px)}
+.k3-info{background:#141821;border-radius:16px;padding:14px;margin-top:12px}
+.k3-info h3{margin:0;font-size:20px;color:#fff;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.k3-sub{color:#8c95a8;font-size:13px}
+.k3-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.k3-tiles div{background:#0f1219;border:1px solid #232a37;border-radius:12px;padding:10px;text-align:center}
+.k3-tiles b{display:block;font-size:22px;color:#fff}.k3-tiles span{font-size:11px;color:#8c95a8}
+.k3-day{font:700 11px/1 var(--font);letter-spacing:.08em;color:#8c95a8;margin:16px 0 8px}
+.k3-chips{display:flex;gap:6px;flex-wrap:wrap}
+.k3-chip{border:1px solid #2a3140;background:#0f1219;color:#d6dce8;border-radius:999px;min-height:32px;padding:0 12px;font:600 13px/1 var(--font);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.k3-chip b{color:#fff}.k3-chip.main{border-color:#e5342a;color:#fff;background:#2a1215}
+.k3-pill{font-size:11px;font-weight:700;border:1px solid;border-radius:999px;padding:3px 8px}
+.k3-ex{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0f1219;border-left:4px solid var(--c);border-radius:10px;padding:10px 12px;margin-top:6px}
+.k3-ex small{display:block;color:#8c95a8;font-size:12px;margin-top:2px}.k3-ex em{font-style:normal;font-weight:700;color:#fff}
+.k3-wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end}
+.k3-wk div{display:flex;flex-direction:column;align-items:center;gap:4px}
+.k3-wk em{font-style:normal;font-size:11px;color:#c9d1df}.k3-wk small{font-size:11px;color:#8c95a8}
+.k3-wk span{height:70px;width:100%;max-width:26px;background:#0f1219;border-radius:6px;display:flex;flex-direction:column-reverse;overflow:hidden}
+.k3-wk i{display:block;width:100%}
+.k3-tabs{display:flex;gap:6px;margin-top:14px}
+.k3-m{display:grid;grid-template-columns:120px 1fr 40px;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid #1c212c;cursor:pointer}
+.k3-m small{display:block;color:#8c95a8;font-size:11px}.k3-m b{text-align:right;color:#fff}
+.k3-bar{height:10px;border-radius:5px;background:#1a1f2a;display:flex;overflow:hidden}.k3-bar i{display:block;height:100%}
+.k3-dd{background:#141821;border-radius:12px;margin-top:8px;padding:0 12px}
+.k3-dd summary{cursor:pointer;padding:12px 0;font-weight:600;color:#e8ecf3}.k3-dd summary small{display:block;color:#8c95a8;font-weight:400;font-size:12px}
+.k3-ec{border-top:1px solid #1c212c;padding:10px 0}.k3-er{display:flex;justify-content:space-between;margin-bottom:6px}
+.k3-sw{width:22px;height:10px;border-radius:5px;display:inline-block}

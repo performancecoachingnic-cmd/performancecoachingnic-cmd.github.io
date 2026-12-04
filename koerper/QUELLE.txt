@@ -1,0 +1,36 @@
+ironlog-body.glb – Quelle, Lizenz, Änderungen
+===============================================
+
+Quelle
+------
+Z-Anatomy, Lluís Vinent (LluisV), https://github.com/LluisV/Z-Anatomy
+Verwendete Dateien (Ordner Resources/Models/FBX):
+- MuscularSystem100.fbx            (Muskeln, Sehnen)
+- Regions of human body100.fbx     (Haut: Kopf, Hände, Füße)
+- SkeletalSystem100.fbx            (Knochen als neutrale Füllteile)
+Z-Anatomy beruht auf BodyParts3D, © The Database Center for Life Science (DBCLS), CC BY-SA.
+
+Lizenz
+------
+Creative Commons Namensnennung – Weitergabe unter gleichen Bedingungen 4.0 (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/deed.de
+Diese abgeleitete Datei steht ebenfalls unter CC BY-SA 4.0.
+Pflicht bei Verwendung (z. B. in der App, Impressum oder Info-Seite):
+"3D-Modell: basiert auf Z-Anatomy (LluisV) / BodyParts3D (DBCLS), CC BY-SA 4.0, verändert."
+
+Was verändert wurde
+-------------------
+- Auswahl: nur oberflächliche und trainingsrelevante Skelettmuskeln mit ihren Sehnen
+  (Organe, Nerven, Gefäße, Faszien, Schleimbeutel, Gesichtsmuskeln, Beschriftungen entfernt).
+- Teilmuskeln zu einem Mesh pro Muskel und Seite zusammengefügt, umbenannt nach
+  gruppe__muskel__seite.
+- Sehnenplatte der schrägen Bauchmuskeln über dem geraden Bauchmuskel entfernt (Sixpack sichtbar).
+- Muskeln verdickt (ca. +15 kg und mehr Muskelmasse, Brust, Schultern, Arme verstärkt),
+  Versatz entlang geglätteter Normalen, Sehnen bleiben dünn.
+- Neutrale Teile ergänzt: Kopf, Hände, Füße (aus der Hautschicht), tiefe Muskeln und Knochen
+  als Füllung, Augäpfel (Kugeln, neu), glatte neutrale Form im Schritt statt Intimbereich (neu).
+- Reduziert von ca. 1,8 Mio. auf ca. 142.000 Dreiecke, Flächen nach außen ausgerichtet,
+  glatte Normalen, auf 1,8 Einheiten skaliert (Y oben, Blick +Z, Füße bei Y=0).
+- Drei Materialien (Muskel, Sehne, Koerper), Fugen als Vertex-Farbe (COLOR_0).
+- Keine Draco-/Meshopt-Kompression, keine Textur.
+Werkzeug: Blender 5.3 (bpy), Skripte im Ordner bau-skripte. Stand: 03.12.2026.

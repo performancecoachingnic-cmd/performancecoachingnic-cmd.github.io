@@ -1,0 +1,176 @@
+// Iron Log – „Plan bearbeiten“ (Entwurf, Nic 03.12.2026)
+// Tage wählen, umbenennen, Ruhetag, zwei Tage komplett tauschen · Übungen: Sätze, Wdh, Steigerung, Satzpause,
+// Muskeln mit Anteil (direkt 1 · stark 0,5 · leicht 0,25), hoch/runter, anderer Tag, löschen, neu · Pläne wechseln.
+// Speichern: sofort, mit Rückgängig. Löschen, Tauschen und Planwechsel fragen vorher nach.
+// Tauschen ändert nur die Tagesnummern: Verlauf und Sätze hängen am Tag selbst und bleiben heil.
+import { esc, fmt, toast, sheet, closeSheet, eh, zuAnz, vonAnz } from '../core.js';
+
+export const MUSKELN = { chest: 'Brust', 'upper-back': 'Oberer Rücken', 'lower-back': 'Unterer Rücken', deltoids: 'Schultern', biceps: 'Bizeps', triceps: 'Trizeps', forearm: 'Unterarme', trapezius: 'Trapez', neck: 'Nacken', abs: 'Bauch', obliques: 'Seitl. Bauch', quadriceps: 'Beine vorn', hamstring: 'Beine hinten', adductors: 'Adduktoren', gluteal: 'Gesäß', calves: 'Waden', tibialis: 'Schienbein' };
+const ANTEIL = [[1, 'direkt'], [0.5, 'stark'], [0.25, 'leicht']];
+const PAUSEN = [0, 60, 90, 120, 150, 180, 240, 300];
+const STEIG = [0.5, 1, 1.25, 2, 2.5, 5, 7.5, 10];
+const STEIG_LB = [1, 2.5, 5, 10, 15, 20, 25];   // bei lb: Schritte in lb, gespeichert in kg
+const incTxt = (inc) => `${num(Math.round(zuAnz(inc) * (eh() === "lb" ? 10 : 100)) / (eh() === "lb" ? 10 : 100))} ${eh()}`;
+export const PUI = { on: false, day: 1, open: -1 };
+const pz = (s) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'aus');
+const num = (n) => fmt(n, n % 1 ? (n * 100 % 10 ? 2 : 1) : 0);
+const tagDaten = (D) => D.plan.days.find((d) => d.no === PUI.day) || D.plan.days[0];
+const saetze = (d) => d.ex.reduce((a, e) => a + e.sets, 0);
+
+export function planOeffnen(D, dayNo) { PUI.on = true; PUI.day = dayNo || D.plan.today; PUI.open = -1; }
+export function planKopf(D) { return { title: 'Plan bearbeiten', sub: esc(D.plan.name) }; }
+
+// Wochen-Übersicht: Sätze je Muskel, direkt und indirekt getrennt
+function muskelRunde(D) {
+  const m = {};
+  D.plan.days.forEach((d) => d.ex.forEach((e) => Object.entries(e.mus || {}).forEach(([k, a]) => {
+    const o = (m[k] ||= { dir: 0, ind: 0, days: new Set() });
+    a === 1 ? (o.dir += e.sets) : (o.ind += e.sets * a); o.days.add(d.no);
+  })));
+  return Object.entries(m).sort((a, b) => b[1].dir + b[1].ind - (a[1].dir + a[1].ind));
+}
+
+const stepper = (f, label, txt, i) => `<div class="step"><span class="lbl">${label}</span>
+  <div class="step-c"><button class="btn small" data-t="bump" data-f="${f}" data-d="-1" data-i="${i}" aria-label="${label} weniger">−</button><b class="tab">${txt}</b><button class="btn small" data-t="bump" data-f="${f}" data-d="1" data-i="${i}" aria-label="${label} mehr">+</button></div></div>`;
+
+function uebungEdit(D, d, e, i) {
+  const open = PUI.open === i;
+  const mus = Object.entries(e.mus || {}).sort((a, b) => b[1] - a[1]).map(([k, a]) => `${MUSKELN[k]}${a < 1 ? ' (' + ((ANTEIL.find((x) => x[0] === a) || [0, a >= 0.75 ? 'stark' : 'leicht'])[1]) + ')' : ''}`).join(', ');
+  return `<section class="card ex${open ? ' open' : ''}">
+    <button class="ex-h" data-t="pOpen" data-i="${i}" aria-expanded="${open}">
+      <span class="ex-n"><b>${i + 1}. ${esc(e.name)}</b><span class="muted small" style="display:block">${mus || 'Muskeln fehlen'}</span></span>
+      <span class="meta tab">${e.sets} × ${e.lo}–${e.hi} · ${pz(e.rest)}</span>
+    </button>
+    ${open ? `<div class="ex-b" style="display:grid;gap:12px">
+      <div class="field"><label for="pn${i}">Name</label><input id="pn${i}" class="input" value="${esc(e.name)}" data-tc="name" data-i="${i}"></div>
+      <div class="grid3">${stepper('sets', 'Sätze', e.sets, i)}${stepper('lo', 'Wdh von', e.lo, i)}${stepper('hi', 'Wdh bis', e.hi, i)}</div>
+      <div class="grid2">${stepper('inc', 'Steigerung', incTxt(e.inc), i)}${stepper('rest', 'Satzpause', pz(e.rest), i)}</div>
+      <div><div class="between small"><span class="muted">Muskeln (antippen: direkt → stark → leicht → aus)</span></div>
+        <div class="chips" style="margin-top:6px">${Object.entries(MUSKELN).map(([k, l]) => { const a = (e.mus || {})[k]; const n = a ? ANTEIL.find((x) => x[0] === a)[1] : '';
+          return `<button class="chip${a ? ' on' : ''}${a && a < 1 ? ' part' : ''}" data-t="mus" data-k="${k}" data-i="${i}" aria-pressed="${!!a}">${l}${a ? ` · ${n}` : ''}</button>`; }).join('')}</div></div>
+      <div class="field"><label for="ph${i}">Hinweis (optional)</label><input id="ph${i}" class="input" value="${esc(e.hint || '')}" placeholder="z. B. langsam absenken" data-tc="hint" data-i="${i}"></div>
+      <div class="row" style="flex-wrap:wrap">
+        <button class="btn small" data-t="up" data-i="${i}" ${i === 0 ? 'disabled' : ''}>↑ Hoch</button>
+        <button class="btn small" data-t="down" data-i="${i}" ${i === d.ex.length - 1 ? 'disabled' : ''}>↓ Runter</button>
+        <button class="btn small" data-t="moveDay" data-i="${i}">Anderer Tag</button>
+        <span style="flex:1"></span><button class="btn ghost small" data-t="del" data-i="${i}" style="color:var(--bad)">Löschen</button>
+      </div>
+    </div>` : ''}
+  </section>`;
+}
+
+export function plan(D) {
+  const d = tagDaten(D);
+  if (!d) return `<button class="btn ghost small" data-t="pBack" style="align-self:flex-start;padding-left:0">‹ Training</button>
+  <section class="card key"><div class="empty" style="padding:14px 6px"><b>Neuer Trainingsplan</b>Leg Tag für Tag an: Name, Übungen, Sätze. Der Plan läuft als Runde, nach dem letzten Tag geht es von vorn los.</div>
+    <button class="btn primary block" data-t="addDay">Ersten Tag anlegen</button></section>`;
+  return `<button class="btn ghost small" data-t="pBack" style="align-self:flex-start;padding-left:0">‹ Training</button>
+  <section class="card">
+    <div class="between"><div><span class="muted small">Aktiver Plan</span><div><b>${esc(D.plan.name)}</b></div></div><button class="btn small" data-t="plans">Wechseln</button></div>
+  </section>
+  <div class="daytabs" role="tablist">${D.plan.days.map((x) => `<button class="${x.no === d.no ? 'on' : ''}" role="tab" aria-selected="${x.no === d.no}" data-t="pDay" data-no="${x.no}"><b>Tag ${x.no}</b><span>${esc(x.name)}</span><span>${x.rest_day ? '–' : saetze(x) + ' Sätze'}</span></button>`).join('')}<button data-t="addDay" aria-label="Tag hinzufügen" style="min-width:56px"><b>+</b><span>Tag</span></button></div>
+  <section class="card" style="display:grid;gap:10px">
+    <div class="field"><label for="dn">Name von Tag ${d.no}</label><input id="dn" class="input" value="${esc(d.name)}" data-tc="dayName"></div>
+    <div class="row"><button class="chip${d.rest_day ? ' on' : ''}" data-t="rest" aria-pressed="${!!d.rest_day}">Ruhetag</button><span style="flex:1"></span><button class="btn small" data-t="swap">Tag tauschen</button></div>
+    <button class="btn ghost small" data-t="delDay" style="color:var(--bad);justify-self:start;padding-left:0">Tag ${d.no} löschen</button>
+  </section>
+  ${d.rest_day ? `<section class="card"><div class="empty" style="padding:12px"><b>Ruhetag</b>${d.ex.length ? `${d.ex.length} Übungen bleiben gespeichert, werden aber nicht trainiert.` : 'Keine Übungen nötig.'}</div></section>`
+    : d.ex.map((e, i) => uebungEdit(D, d, e, i)).join('') + `<section class="card"><div class="card-h"><h2>Übung hinzufügen</h2></div>
+      <div class="row"><input id="newEx" class="input" placeholder="Name der Übung" style="flex:1"><button class="btn primary" data-t="add">Hinzufügen</button></div>
+      <div class="muted small" style="margin-top:6px">Startet mit 3 × 8–12, ${eh() === 'lb' ? '5 lb' : '2,5 kg'} Steigerung, 2:00 Pause. Danach hier anpassen.</div></section>`}
+  <section class="card"><div class="card-h"><h2>Sätze pro Muskel</h2><span class="meta">je Runde (${D.plan.days.length} Tage)</span></div>
+    <div class="list">${muskelRunde(D).map(([k, o]) => `<div class="li" style="padding:8px 0"><div class="body"><b>${MUSKELN[k]}</b><div class="muted">Tag ${[...o.days].sort((a, b) => a - b).join(', ')}</div></div>
+      <span class="small tab" style="text-align:right"><b>${o.dir}</b> direkt<br><span class="muted">${num(o.ind)} indirekt</span></span></div>`).join('')}</div>
+  </section>`;
+}
+
+// Jede Änderung: Stand merken, ändern, Rückgängig anbieten
+function aendern(D, render, label, fn) {
+  const vorher = structuredClone(D.plan);
+  fn(); render();
+  toast(label, () => { D.plan = vorher; }, render);
+}
+
+export function planAktion(el, D, render) {
+  const t = el.dataset.t, d = tagDaten(D), i = +el.dataset.i, e = d && d.ex[i], top = () => window.scrollTo(0, 0);
+  switch (t) {
+    case 'pBack': PUI.on = false; render(); top(); break;
+    case 'pDay': PUI.day = +el.dataset.no; PUI.open = -1; render(); break;
+    case 'pOpen': PUI.open = PUI.open === i ? -1 : i; render(); break;
+    case 'bump': {
+      const f = el.dataset.f, dir = +el.dataset.d;
+      let v;
+      if (f === 'rest') { const k = PAUSEN.indexOf(e.rest || 0); v = PAUSEN[Math.max(0, Math.min(PAUSEN.length - 1, (k < 0 ? 0 : k) + dir))] || null; }
+      else if (f === 'inc') { const L = eh() === 'lb' ? STEIG_LB : STEIG, cur = Math.round(zuAnz(e.inc) * 100) / 100, k = L.indexOf(cur), j = k < 0 ? Math.max(0, L.findIndex((x) => x >= cur)) : k + dir; v = Math.round(vonAnz(L[Math.max(0, Math.min(L.length - 1, j))]) * 1000) / 1000; }
+      else v = Math.max(1, Math.min(f === 'sets' ? 10 : 50, e[f] + dir));
+      if (f === 'lo' && v > e.hi) return toast('„Wdh von“ darf nicht über „Wdh bis“ liegen');
+      if (f === 'hi' && v < e.lo) return toast('„Wdh bis“ darf nicht unter „Wdh von“ liegen');
+      if (v === e[f] || (f === 'rest' && v === (e.rest || null))) return;
+      aendern(D, render, `${e.name}: ${{ sets: 'Sätze', lo: 'Wdh von', hi: 'Wdh bis', inc: 'Steigerung', rest: 'Satzpause' }[f]} ${f === 'rest' ? pz(v) : f === 'inc' ? incTxt(v) : v}`, () => { e[f] = v; });
+      break;
+    }
+    case 'mus': {
+      const k = el.dataset.k, cur = (e.mus || {})[k], idx = ANTEIL.findIndex((x) => x[0] === cur), nx = cur == null ? 1 : idx < 2 ? ANTEIL[idx + 1][0] : null;
+      aendern(D, render, `${MUSKELN[k]}: ${nx == null ? 'entfernt' : ANTEIL.find((x) => x[0] === nx)[1]}`, () => { e.mus ||= {}; nx == null ? delete e.mus[k] : (e.mus[k] = nx); });
+      break;
+    }
+    case 'up': case 'down': {
+      const j = t === 'up' ? i - 1 : i + 1;
+      aendern(D, render, `${e.name} ${t === 'up' ? 'nach oben' : 'nach unten'}`, () => { [d.ex[i], d.ex[j]] = [d.ex[j], d.ex[i]]; PUI.open = j; });
+      break;
+    }
+    case 'rest': aendern(D, render, d.rest_day ? `Tag ${d.no} ist wieder Trainingstag` : `Tag ${d.no} ist jetzt Ruhetag`, () => { d.rest_day = !d.rest_day; }); break;
+    case 'add': {
+      const n = document.getElementById('newEx').value.trim();
+      if (!n) { toast('Bitte einen Namen eintragen'); document.getElementById('newEx').focus(); return; }
+      aendern(D, render, `${n} hinzugefügt`, () => { d.ex.push({ name: n, mus: {}, sets: 3, lo: 8, hi: 12, inc: eh() === 'lb' ? Math.round(vonAnz(5) * 1000) / 1000 : 2.5, rest: 120, last: null }); PUI.open = d.ex.length - 1; });
+      break;
+    }
+    case 'del':
+      sheet(`<h2>Übung löschen?</h2><div class="muted"><b>${esc(e.name)}</b> verschwindet aus Tag ${d.no}. Deine alten Sätze bleiben im Verlauf.</div>
+        <div class="btns" style="margin-top:14px"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="yes" style="background:var(--bad);border-color:var(--bad)">Löschen</button></div>`);
+      document.getElementById('yes').onclick = () => { closeSheet(); aendern(D, render, `${e.name} gelöscht`, () => { d.ex.splice(i, 1); PUI.open = -1; }); };
+      break;
+    case 'moveDay':
+      sheet(`<h2>Auf anderen Tag</h2><div class="muted small">${esc(e.name)} kommt ans Ende des gewählten Tags.</div>
+        <div class="list" style="margin-top:8px">${D.plan.days.filter((x) => x.no !== d.no).map((x) => `<button class="li pick" data-pick="${x.no}"><span class="time">Tag ${x.no}</span><span class="body"><b>${esc(x.name)}</b><span class="muted" style="display:block">${x.rest_day ? 'Ruhetag' : x.ex.length + ' Übungen'}</span></span></button>`).join('')}</div>
+        <button class="btn block" data-close style="margin-top:10px">Abbrechen</button>`);
+      document.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => { const z = D.plan.days.find((x) => x.no === +b.dataset.pick); closeSheet();
+        aendern(D, render, `${e.name} → Tag ${z.no}`, () => { z.ex.push(d.ex.splice(i, 1)[0]); PUI.open = -1; }); }; });
+      break;
+    case 'swap':
+      sheet(`<h2>Tag ${d.no} tauschen mit …</h2><div class="muted small">Beide Tage tauschen komplett: Name, Übungen und Verlauf. Nur die Reihenfolge ändert sich.</div>
+        <div class="list" style="margin-top:8px">${D.plan.days.filter((x) => x.no !== d.no).map((x) => `<button class="li pick" data-pick="${x.no}"><span class="time">Tag ${x.no}</span><span class="body"><b>${esc(x.name)}</b><span class="muted" style="display:block">${x.rest_day ? 'Ruhetag' : x.ex.length + ' Übungen'}</span></span></button>`).join('')}</div>
+        <button class="btn block" data-close style="margin-top:10px">Abbrechen</button>`);
+      document.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => { const z = D.plan.days.find((x) => x.no === +b.dataset.pick), a = d.no; closeSheet();
+        aendern(D, render, `Tag ${a} und Tag ${z.no} getauscht`, () => { d.no = z.no; z.no = a; D.plan.days.sort((p, q) => p.no - q.no); PUI.day = d.no; }); }; });
+      break;
+    case 'addDay': {
+      const no = D.plan.days.length + 1;
+      aendern(D, render, `Tag ${no} angelegt`, () => { if (!D.plan.name) D.plan.name = 'Mein Plan'; D.plan.days.push({ no, name: `Tag ${no}`, last: null, ex: [] }); PUI.day = no; PUI.open = -1; });
+      break;
+    }
+    case 'delDay':
+      sheet(`<h2>Tag ${d.no} löschen?</h2><div class="muted">${esc(d.name)} mit ${d.ex.length} Übungen. Deine bisherigen Trainings bleiben im Verlauf.</div>
+        <div class="btns" style="margin-top:14px"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="delDayJa" style="background:var(--bad)">Löschen</button></div>`);
+      document.getElementById('delDayJa').onclick = () => { closeSheet();
+        aendern(D, render, `Tag ${d.no} gelöscht`, () => { D.plan.days = D.plan.days.filter((x) => x !== d); D.plan.days.forEach((x, k) => { x.no = k + 1; }); PUI.day = Math.max(1, Math.min(d.no, D.plan.days.length)); PUI.open = -1; }); };
+      break;
+    case 'plans':
+      sheet(`<h2>Plan wechseln</h2><div class="muted small">Der gewählte Plan startet heute mit Tag 1. Gewichte und Verlauf bleiben je Übung erhalten.</div>
+        <div class="list" style="margin-top:8px"><div class="li"><span class="body"><b>${esc(D.plan.name)}</b><span class="muted" style="display:block">${D.plan.days.length} Tage</span></span><span class="badge accent">aktiv</span></div>
+        ${D.plan.others.map((p, k) => `<button class="li pick" data-pick="${k}"><span class="body"><b>${esc(p.name)}</b><span class="muted" style="display:block">${p.days.length} Tage</span></span><span class="btn small">Nutzen</span></button>`).join('')}</div>
+        <button class="btn block" data-close style="margin-top:10px">Abbrechen</button>`);
+      document.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => { const k = +b.dataset.pick; closeSheet();
+        aendern(D, render, `Plan: ${D.plan.others[k].name}`, () => { const n = D.plan.others.splice(k, 1)[0]; D.plan.others.unshift({ set: D.plan.set, name: D.plan.name, days: D.plan.days }); D.plan.set = n.set; D.plan.name = n.name; D.plan.days = n.days; D.plan.today = 1; D.plan.override = null; PUI.day = 1; PUI.open = -1; }); }; });
+      break;
+  }
+}
+
+// Texteingaben (beim Verlassen des Feldes)
+export function planAenderung(el, D, render) {
+  const d = tagDaten(D), v = el.value.trim(), i = +el.dataset.i, f = el.dataset.tc;
+  if (f === 'dayName') { if (!v || v === d.name) return render(); aendern(D, render, `Tag ${d.no} heißt jetzt ${v}`, () => { d.name = v; }); }
+  if (f === 'name') { const e = d.ex[i]; if (!v || v === e.name) return render(); const alt = e.name; aendern(D, render, `${alt} heißt jetzt ${v}`, () => { e.name = v; if (D.notes[alt]) { D.notes[v] = D.notes[alt]; delete D.notes[alt]; } }); }
+  if (f === 'hint') { const e = d.ex[i]; if (v === (e.hint || '')) return; aendern(D, render, 'Hinweis gespeichert', () => { e.hint = v; }); }
+}
