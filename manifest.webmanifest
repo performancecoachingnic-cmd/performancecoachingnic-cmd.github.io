@@ -4,7 +4,7 @@
   "description": "Training, Essen und Fortschritt an einem Ort.",
   "lang": "de",
   "id": "./app.html",
-  "start_url": "./app.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
