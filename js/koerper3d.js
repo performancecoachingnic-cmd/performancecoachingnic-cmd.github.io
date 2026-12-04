@@ -113,11 +113,14 @@ function k3Knoepfe() {
   if (zm) zm.onclick = () => { K.ansicht = (K.ansicht + 1) % 3; const [y, z, l] = K3_ANSICHTEN[K.ansicht]; K.cam.position.set(0, y, z); K.cam.lookAt(0, l, 0); };
 }
 
+let k3Sicht = null;
 function k3Schleife() {
+  if (window.IntersectionObserver && K.cv) { if (k3Sicht) k3Sicht.disconnect(); k3Sicht = new IntersectionObserver((e) => { K.weg = !e[0].isIntersecting; }); k3Sicht.observe(K.cv); }
   if (K.laeuft) return; K.laeuft = true;
   const q = (id) => document.getElementById(id);
   const schritt = () => {
     if (!K.cv.isConnected) { K.laeuft = false; return; }
+    if (K.weg) { requestAnimationFrame(schritt); return; }   // nicht im Bild: nichts zeichnen (ruhiges Scrollen)
     if (K.auto) K.ziel += 0.012;
     K.body.rotation.y += (K.ziel - K.body.rotation.y) * 0.15;
     const a = ((K.body.rotation.y % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), hinten = a > Math.PI / 2 && a < 1.5 * Math.PI;
