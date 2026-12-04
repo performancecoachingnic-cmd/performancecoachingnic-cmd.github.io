@@ -8,11 +8,12 @@
 html,body{height:var(--app-h,100%);overflow:hidden;overscroll-behavior:none}
 html{background:var(--card);touch-action:manipulation}   /* Fläche unter dem Fenster (iOS-Streifen) in der Farbe der Leiste, nie grau; die Seite selbst malt body */
 html.ios-luecke{background:var(--card)}html.ios-luecke .nav{padding-bottom:0}
-body{background:var(--bg);color:var(--text);font:400 var(--fs)/1.4 var(--font);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+/* iOS malt die Fläche unter dem Fenster (Streifen nach der Tastatur) in der body-Farbe, nicht html: darum body in der Farbe der Leiste, das Grau liegt auf .app (Nic 04.12.2026) */
+body{background:var(--card);color:var(--text);font:400 var(--fs)/1.4 var(--font);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 
 /* ---------- Gerüst ---------- */
-.app{position:relative;height:var(--app-h,100%);left:0;right:0;max-width:560px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden}
+.app{background:var(--bg);position:relative;height:var(--app-h,100%);left:0;right:0;max-width:560px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden}
 .top{position:relative;flex:none;z-index:5;background:var(--head);color:var(--head-text);display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) var(--pad) 12px}
 .top h1{font:700 var(--fs-title)/1 var(--font-head);text-transform:uppercase;letter-spacing:.04em}
 .top .sub{color:#aab3bb;font-size:var(--fs-small)}

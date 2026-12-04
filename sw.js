@@ -1,6 +1,6 @@
 // Iron Log – Service Worker: App startet auch offline. Eigene Dateien: aus dem Speicher, im Hintergrund aktualisiert.
 // Server-Anfragen (andere Adresse) laufen nie über den Speicher.
-const VERSION = 'ironlog-v18';
+const VERSION = 'ironlog-v19';
 const START = ['./', './app.html', './manifest.webmanifest', './css/tokens.css', './css/ui.css', './js/main.js', './icons/icon-192.png'];
 // Cloudflare Pages leitet /app.html → /app und /index.html → / um. Safari lehnt umgeleitete Antworten aus dem
 // Service Worker ab („Response served by service worker has redirections“, Nic 04.12.2026): darum jede Antwort
