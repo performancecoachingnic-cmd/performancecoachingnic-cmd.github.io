@@ -11,7 +11,7 @@ body{background:var(--bg);color:var(--text);font:400 var(--fs)/1.4 var(--font);-
 button,input,select{font:inherit;color:inherit}
 
 /* ---------- Gerüst ---------- */
-.app{max-width:560px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column}
+.app{position:fixed;top:0;bottom:0;left:0;right:0;max-width:560px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden}
 .top{position:relative;flex:none;z-index:5;background:var(--head);color:var(--head-text);display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) var(--pad) 12px}
 .top h1{font:700 var(--fs-title)/1 var(--font-head);text-transform:uppercase;letter-spacing:.04em}
 .top .sub{color:#aab3bb;font-size:var(--fs-small)}

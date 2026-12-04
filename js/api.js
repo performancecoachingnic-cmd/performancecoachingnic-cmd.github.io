@@ -5,15 +5,26 @@ const apiUrl = () => localStorage.getItem('ironlog_api') || API_STANDARD;
 const apiKey = () => localStorage.getItem('ironlog_key') || '';
 export const kiBereit = () => !window.IRONLOG_DEMO && !!(apiUrl() && apiKey());
 
-// Aufgaben: schaetzen { text, bild }, plan { ziel, slots, vorlieben }
+// Aufgaben: schaetzen { text, bild }, plan { ziel, slots, vorlieben }, coach
+// Ist die KI bei Google kurz überlastet (Server meldet 502), versucht die App es einmal selbst erneut.
+// Fehlermeldungen kurz auf Deutsch statt rohem Text von Google (Nic 04.12.2026).
 export async function ki(task, daten) {
-  const r = await fetch(apiUrl().replace(/\/$/, '') + '/functions/v1/ai-essen', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: apiKey(), task, ...daten }),
-  }).catch(() => null);
-  if (!r) throw new Error('Keine Verbindung zum Server');
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.ok) throw new Error(j.error || `Fehler ${r.status}`);
-  return j.result;
+  for (let versuch = 1; ; versuch++) {
+    const r = await fetch(apiUrl().replace(/\/$/, '') + '/functions/v1/ai-essen', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: apiKey(), task, ...daten }),
+    }).catch(() => null);
+    if (!r) throw new Error('Keine Verbindung. Bitte Internet prüfen und noch mal versuchen.');
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) return j.result;
+    if (r.status === 502 && versuch < 2) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
+    throw new Error(kiFehler(r.status, j.error));
+  }
+}
+function kiFehler(status, text) {
+  if (status === 429) return text || 'Tageslimit für KI erreicht. Morgen geht es wieder.';
+  if (status === 502 || status === 503 || /nicht erreichbar|not available|overloaded|unavailable/i.test(text || '')) return 'Die KI ist gerade überlastet. Bitte in einer Minute noch mal versuchen.';
+  if (status === 401) return 'Bitte neu anmelden.';
+  return text && !/[a-z]+ [a-z]+ (is|was|has) /i.test(text) ? text : 'Das hat nicht geklappt. Bitte noch mal versuchen.';
 }
 
 // Foto verkleinern (längste Seite 1024 px, JPEG), damit es schnell hochlädt
