@@ -20,27 +20,51 @@ if (/github\.io$/.test(location.hostname)) location.replace('https://ironlogapp.
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/ui.css">
 <script>
-// iPhone-Homescreen-App (Nic 04.12.2026): iOS meldet die Fensterhöhe teils zu klein, dann hängen Leiste und
-// Ladebildschirm nicht am unteren Rand. Inhalt bleibt im Fenster, der Streifen darunter bekommt die Farbe der Leiste.
+// iPhone-Homescreen-App (Nic 04.12.2026): iOS 26 verkleinert nach dem Tippen (Tastatur) die Fensterhöhe und setzt sie
+// nicht zurück (bekannter WebKit-Fehler). Dann bleibt unten ein grauer Streifen. Abhilfe in drei Stufen:
+// 1. „Heilen“: ein bildschirmhohes Element kurz aus- und einblenden, damit iOS neu misst (nach Tastatur, Start, Rückkehr).
+// 2. Höhe immer neu setzen (--app-h).  3. Bleibt trotzdem eine Lücke: Streifen in der Farbe der Leiste (ios-luecke).
 (function () {
+  var de = document.documentElement, maxH = 0, heilt = false;
+  var app = function () { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; };
+  var soll = function () {   // volle Höhe: größte je gesehene, in der installierten App mindestens die Bildschirmhöhe
+    var v = Math.max(window.innerHeight, de.clientHeight); maxH = Math.max(maxH, v);
+    if (app()) { var s = window.innerWidth < window.innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); if (s - v < 160) return Math.max(maxH, s); }
+    return maxH;
+  };
   function h() {
-    var v = Math.max(window.innerHeight, document.documentElement.clientHeight);
-    if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
-      var s = window.innerWidth < window.innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-      // Den Streifen unter dem Fenster malt iOS nur in der Hintergrundfarbe: weiß wie die Leiste (Klasse ios-luecke)
-      document.documentElement.classList.toggle('ios-luecke', s - v > 20 && s - v < 160);
-    }
-    document.documentElement.style.setProperty('--app-h', v + 'px');
+    var v = Math.max(window.innerHeight, de.clientHeight), luecke = soll() - v;
+    de.classList.toggle('ios-luecke', app() && luecke > 20 && luecke < 160);
+    de.style.setProperty('--app-h', v + 'px');
   }
+  function heilen(n) {
+    var a = document.activeElement;
+    if (heilt || !app() || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return h();   // Tastatur offen: nicht stören
+    if (soll() - window.innerHeight <= 4) return h();
+    heilt = true;
+    var m = document.getElementById('main'), top = m ? m.scrollTop : 0, el = [document.querySelector('.app'), document.getElementById('vhProbe'), document.body];
+    el.forEach(function (x) { if (x) { x.style.display = 'none'; void x.offsetHeight; } });
+    el.forEach(function (x) { if (x) x.style.display = ''; });
+    window.scrollTo(0, 0);
+    if (m) m.scrollTop = top;
+    heilt = false;
+    setTimeout(function () { h(); if ((n || 0) < 2 && soll() - window.innerHeight > 4) heilen((n || 0) + 1); }, 120);
+  }
+  window.ironlogHeilen = heilen;
+  h(); window.addEventListener('resize', h);
+  window.addEventListener('orientationchange', function () { maxH = 0; setTimeout(h, 300); });
+  document.addEventListener('focusout', function () { setTimeout(heilen, 140); setTimeout(heilen, 600); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(heilen, 200); });
+  window.addEventListener('pageshow', function () { setTimeout(heilen, 200); });
+  document.addEventListener('DOMContentLoaded', function () { setTimeout(heilen, 300); });
   // Kein Zoomen wie in einer echten App (Nic 04.12.2026): Zwei-Finger-Zoom und Doppeltippen aus
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
   document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
-  h(); window.addEventListener('resize', h); window.addEventListener('orientationchange', function () { setTimeout(h, 300); });
-  document.addEventListener('focusout', function () { setTimeout(h, 400); });
 })();
 </script>
 </head>
 <body>
+<div id="vhProbe" aria-hidden="true" style="position:fixed;top:0;left:0;width:1px;height:100vh;height:100dvh;visibility:hidden;pointer-events:none"></div>
 <!-- Ladebildschirm (Nic 04.12.2026): ganzer Hintergrund im Blau des Symbols, Logo und Name in der Mitte, unten ein Strich, der sich mit dem Laden füllt -->
 <div id="lade" aria-label="App lädt" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <svg class="lade-logo" viewBox="60 140 392 232" aria-hidden="true"><g stroke="#fff" stroke-width="34" stroke-linecap="round" fill="none"><path d="M92 210v92M150 170v172M362 170v172M420 210v92M150 256h212"/></g></svg>
