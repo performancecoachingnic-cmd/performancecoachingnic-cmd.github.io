@@ -1,6 +1,6 @@
 // Iron Log – Start: Seitenwechsel und Bedienung
 import { ICON } from './icons.js';
-import { nachOben } from './core.js';
+import { nachOben, closeSheet } from './core.js';
 import { BEISPIEL } from './data/beispiel.js';
 import { leer, datenStart, datenMerken, datenLoeschenLokal } from './daten.js';
 import { heute, heuteKopf, heuteAktion } from './pages/heute.js';
@@ -77,6 +77,38 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && ev.target.id === 'kgInline') document.querySelector('[data-h=weighSave]').click();
   if (ev.key === 'Escape') document.getElementById('sheet').hidden = true;
 });
+// Wischen vom linken Rand nach rechts = zurück, wie in iOS-Apps (Nic 04.12.2026).
+// Offenes Fenster (Sheet) wird geschlossen, sonst wird der Zurück-Knopf der Seite gedrückt (Alle Tage, Training, Mehr, Übersicht …).
+const ZURUECK = '[data-t=back],[data-t=pBack],[data-h=mzurueck],[data-h=fzurueck],[data-k3m=""]';
+let wz = null;
+document.addEventListener('touchstart', (e) => {
+  wz = null;
+  const t = e.touches[0]; if (e.touches.length !== 1 || t.clientX > 30) return;
+  const bg = document.getElementById('sheet'), sh = !bg.hidden && !bg.classList.contains('zu') && bg.querySelector('.sheet');
+  const knopf = sh ? null : document.querySelector(ZURUECK) || (tab === 'fortschritt' ? { click: () => go('mehr') } : null), el = sh || document.getElementById('main');
+  if (sh || knopf) wz = { x: t.clientX, y: t.clientY, t: Date.now(), knopf, el, sh: !!sh, an: false, dx: 0 };
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (!wz) return;
+  const t = e.touches[0], dx = t.clientX - wz.x, dy = t.clientY - wz.y;
+  if (!wz.an) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { wz = null; return; } if (dx < 8) return; wz.an = true; }
+  e.preventDefault();
+  wz.dx = Math.max(0, dx); wz.el.style.transition = 'none'; wz.el.style.transform = `translateX(${wz.dx}px)`;
+}, { passive: false });
+document.addEventListener('touchend', () => {
+  if (!wz || !wz.an) { wz = null; return; }
+  const { el, knopf, sh, dx, t } = wz, schnell = dx > 40 && dx / Math.max(1, Date.now() - t) > 0.5; wz = null;
+  el.style.transition = 'transform .18s ease-out';
+  if (dx < 90 && !schnell) { el.style.transform = ''; return; }
+  el.style.transform = `translateX(${window.innerWidth}px)`;
+  setTimeout(() => {
+    if (sh) closeSheet(); else knopf.click();
+    if (!sh) { el.style.transition = 'none'; el.style.transform = 'translateX(-30px)'; }   // Sheet wird ersetzt, behält seine Lage beim Schließen
+    if (!sh) requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = 'transform .2s ease-out'; el.style.transform = ''; }));
+  }, 170);
+});
+document.addEventListener('touchcancel', () => { if (wz && wz.an) { wz.el.style.transition = 'transform .18s ease-out'; wz.el.style.transform = ''; } wz = null; });
+
 try { themaSetzen(localStorage.getItem('ironlog_theme') || 'hell'); } catch (e) { /* kein Speicher */ }
 render();
 // Ladebildschirm schließen: wenn die Daten da sind, ohne Anmeldung sofort
