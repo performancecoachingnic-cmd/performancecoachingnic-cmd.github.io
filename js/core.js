@@ -41,3 +41,7 @@ export function closeSheet() {
 }
 
 export const bar = (a, b, thick) => `<div class="bar${thick ? ' thick' : ''}${a > b * 1.02 ? ' over' : ''}"><i style="width:${b ? Math.min(100, a / b * 100) : 0}%"></i></div>`;
+
+// Gescrollt wird nur der Inhaltsbereich (#main), nicht die Seite
+export const scroller = () => document.getElementById('main');
+export const nachOben = () => { const m = scroller(); if (m) m.scrollTop = 0; };

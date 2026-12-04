@@ -1,5 +1,6 @@
 // Iron Log – Start: Seitenwechsel und Bedienung
 import { ICON } from './icons.js';
+import { nachOben } from './core.js';
 import { BEISPIEL } from './data/beispiel.js';
 import { leer, datenStart, datenMerken, datenLoeschenLokal } from './daten.js';
 import { heute, heuteKopf, heuteAktion } from './pages/heute.js';
@@ -46,7 +47,7 @@ function render() {
   document.getElementById('nav').innerHTML = [['heute', 'Heute'], ['training', 'Training'], ['essen', 'Essen'], ['mehr', 'Mehr']]
     .map(([id, l]) => `<button class="${tab === id || (id === 'mehr' && tab === 'fortschritt') ? 'on' : ''}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${ICON[id]}<span>${l}</span></button>`).join('');
 }
-const go = (t) => { document.getElementById('top').classList.remove('weg'); kopfY = 0; tab = t; if (t === 'mehr') mehrSeite(null); render(); window.scrollTo(0, 0); };
+const go = (t) => { tab = t; if (t === 'mehr') mehrSeite(null); render(); nachOben(); };
 // Tour (nach erster Anmeldung oder aus den Einstellungen); führt durch alle Reiter, am Ende zurück zu Heute
 const tour = () => tourStart(go, () => go('heute'));
 window.ironlogTour = tour;
@@ -81,23 +82,7 @@ render();
 // Ladebildschirm schließen: wenn die Daten da sind, ohne Anmeldung sofort
 function geladen() { if (window.ironlogGeladen) window.ironlogGeladen(); }
 if (!echt()) geladen();
-// Kopfzeile fest oben; beim Runterscrollen weg, beim Hochscrollen wieder da (Nic 04.12.2026: ruhig und gleichmäßig)
-// Höhe als CSS-Wert für den Abstand des Inhalts; Nachfedern oben/unten (y außerhalb 0…max) wird ignoriert
-const kopfEl = document.getElementById('top');
-const kopfHoehe = () => document.documentElement.style.setProperty('--kopf-h', (kopfEl.hidden ? 0 : kopfEl.offsetHeight) + 'px');
-if (window.ResizeObserver) new ResizeObserver(kopfHoehe).observe(kopfEl); kopfHoehe();
-let kopfY = 0, kopfWeg = 0, kopfTick = false;
-function kopfPruefen() {
-  kopfTick = false;
-  const y = window.scrollY, max = document.documentElement.scrollHeight - window.innerHeight;
-  if (y < 0 || y > max) return;   // Nachfedern
-  const d = y - kopfY; kopfY = y;
-  if (y <= kopfEl.offsetHeight) { kopfEl.classList.remove('weg'); kopfWeg = 0; return; }
-  if (document.querySelector('.tour-blase')) return;
-  kopfWeg = (Math.sign(d) === Math.sign(kopfWeg) ? kopfWeg : 0) + d;   // Strecke in eine Richtung
-  if (kopfWeg > 12) kopfEl.classList.add('weg'); else if (kopfWeg < -12) kopfEl.classList.remove('weg');
-}
-window.addEventListener('scroll', () => { if (!kopfTick) { kopfTick = true; requestAnimationFrame(kopfPruefen); } }, { passive: true });
+// Kopfzeile steht fest; gescrollt wird nur #main (siehe ui.css)
 // Installierbar: Offline-Speicher und Installations-Angebot merken (Knopf in Mehr → Einstellungen)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.ironlogInstall = e; if (tab === 'mehr') render(); });

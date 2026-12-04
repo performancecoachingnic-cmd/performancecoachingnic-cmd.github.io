@@ -4,7 +4,7 @@
 // Full Stack, Notiz, Satzpause je Übung (nur wenn im Plan festgelegt), Training beenden + Zusammenfassung.
 import { heuteIso } from '../daten_training.js';
 import { ICON } from '../icons.js';
-import { esc, fmt, toast, sheet, closeSheet, eh, zuAnz, vonAnz } from '../core.js';
+import { esc, fmt, toast, sheet, closeSheet, eh, zuAnz, vonAnz, nachOben } from '../core.js';
 import { muskelStudio, muskelStudioNach } from './fortschritt.js';
 import { PUI, plan, planKopf, planAktion, planAenderung, planOeffnen } from './plan.js';
 
@@ -186,7 +186,7 @@ function trZaehlen(D, s, r) {
 }
 export function trainingAktion(el, D, render) {
   if (PUI.on) return planAktion(el, D, render);
-  const t = el.dataset.t, d = UI.day != null ? dayOf(D, UI.day) : null, e = d && d.ex.find((x) => x.name === el.dataset.ex), top = () => window.scrollTo(0, 0);
+  const t = el.dataset.t, d = UI.day != null ? dayOf(D, UI.day) : null, e = d && d.ex.find((x) => x.name === el.dataset.ex), top = () => nachOben();
   const sess = () => { if (!D.session || D.session.day !== d.no || (D.session.datum && D.session.datum !== heuteIso())) D.session = { day: d.no, datum: heuteIso(), started: Date.now(), finished: 0, sets: {}, extra: {} }; return D.session; };
   const next = () => { if (rows(D, e).length >= total(D, e)) { UI.open.delete(e.name); const f = d.ex.find((x) => rows(D, x).length < x.sets); if (f) UI.open.add(f.name); } };
   switch (t) {

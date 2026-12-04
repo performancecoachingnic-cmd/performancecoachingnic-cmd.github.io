@@ -3,21 +3,21 @@
 /* kein Nachfedern/Überscrollen am Seitenende (Nic 03.12.2026) */
 /* Nachfedern beim Scrollen erlaubt (Nic 04.12.2026); was dabei sichtbar wird, hat die Farbe der Kante:
    oben wie die Kopfzeile, unten wie die Leiste (html-Hintergrund), statt grauer Fläche */
-/* Kopfzeile fest oben (fixed): beim Nachfedern bewegt sich nur der Inhalt darunter, sichtbar wird die Seitenfarbe */
-html{background:var(--bg);scroll-padding-top:calc(var(--kopf-h,64px) + 8px)}
-html:has(#top[hidden]){background:var(--card)}
-body{min-height:100vh;min-height:100dvh}
+/* Aufbau wie eine native App (Nic 04.12.2026): Kopfzeile und Leiste stehen fest, nur der Bereich dazwischen
+   scrollt und federt nach. Die Seite selbst scrollt nie, darum wird die Kopfzeile nicht mitgezogen. */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+html{background:var(--bg)}
 body{background:var(--bg);color:var(--text);font:400 var(--fs)/1.4 var(--font);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 
 /* ---------- Gerüst ---------- */
-.app{max-width:560px;margin:0 auto;min-height:100vh}
-.top{position:fixed;top:0;left:0;right:0;max-width:560px;margin:0 auto;z-index:5;transition:transform .24s cubic-bezier(.2,.8,.2,1);will-change:transform;transform:translateZ(0);background:var(--head);color:var(--head-text);display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) var(--pad) 12px}
+.app{max-width:560px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column}
+.top{position:relative;flex:none;z-index:5;background:var(--head);color:var(--head-text);display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) var(--pad) 12px}
 .top h1{font:700 var(--fs-title)/1 var(--font-head);text-transform:uppercase;letter-spacing:.04em}
 .top .sub{color:#aab3bb;font-size:var(--fs-small)}
 .top .right{font:600 var(--fs-num)/1 var(--font);text-align:right}
 .top .right small{display:block;color:#aab3bb;font:400 11px/1.2 var(--font);text-transform:uppercase;letter-spacing:.06em}
-.main{padding:calc(var(--kopf-h,64px) + var(--gap)) var(--gap) calc(84px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:var(--gap)}
+.main{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding:var(--gap) var(--gap) calc(84px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:var(--gap)}
 .nav{position:fixed;z-index:5;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .nav button{cursor:pointer;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;color:var(--muted);font:600 11px/1 var(--font);text-transform:uppercase;letter-spacing:.05em}
 .nav button svg{width:22px;height:22px}
@@ -164,7 +164,7 @@ textarea.input{font:inherit;resize:vertical}
 #mRechner>.card>.seg:nth-child(2){margin-top:12px!important}
 
 /* Anmeldung: ganze Seite ohne Kopf und Leiste */
-.main.login{padding:0;gap:0;min-height:100vh;background:var(--card)}
+.main.login{padding:0;gap:0;background:var(--card)}
 /* Tour: Stelle hervorheben, Rest abdunkeln, Erklärung in einer Blase */
 #tour{position:fixed;inset:0;z-index:40}
 .tour-loch{position:fixed;border-radius:12px;box-shadow:0 0 0 2px var(--accent),0 0 0 9999px rgba(10,12,14,.66);transition:all .25s ease;pointer-events:none}
@@ -211,7 +211,7 @@ textarea.input{font:inherit;resize:vertical}
 .k3-ec{border-top:1px solid var(--line);padding:10px 0}.k3-er{display:flex;justify-content:space-between;margin-bottom:6px}
 .k3-sw{width:22px;height:10px;border-radius:5px;display:inline-block}
 /* Kopfzeile: beim Runterscrollen weg, beim Hochscrollen wieder da (Nic 04.12.2026) */
-.top.weg{transform:translateY(calc(-100% + env(safe-area-inset-top)))}
+
 /* Ladebildschirm */
 #lade{position:fixed;inset:0;z-index:50;background:linear-gradient(180deg,#1a7bff,#0b4fb3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .3s ease}
 #lade.weg{opacity:0;pointer-events:none}

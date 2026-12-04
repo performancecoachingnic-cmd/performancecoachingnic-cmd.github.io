@@ -140,9 +140,9 @@ function tZeigen() {
     <div class="tour-knoepfe">${letzt ? (start ? '<button class="btn ghost small" data-tour="ende">Später</button>' : '') : '<button class="btn ghost small" data-tour="ende">Überspringen</button>'}
     <span style="flex:1"></span>${tI && !T_SCHRITTE[tI - 1].tippen ? '<button class="btn small" data-tour="zurueck">Zurück</button>' : ''}${s.tippen ? '<span class="tour-tipp">Tipp auf die markierte Stelle</span>' : `<button class="btn primary small" data-tour="weiter">${letzt ? s.fertig || 'Verstanden' : tI || !start ? 'Weiter' : 'Los geht’s'}</button>`}</div>`;
   const z = s.ziel();
-  if (z && z.offsetHeight > window.innerHeight * 0.45) { z.scrollIntoView({ block: 'start' }); window.scrollBy(0, -84); }   // hohe Karten: nur oberer Teil
+  if (z && z.offsetHeight > window.innerHeight * 0.45) { z.scrollIntoView({ block: 'start' }); document.getElementById('main').scrollBy(0, -12); }   // hohe Karten: nur oberer Teil
   else if (z) z.scrollIntoView({ block: 'center' });
-  else window.scrollTo(0, 0);
+  else document.getElementById("main").scrollTop = 0;
   requestAnimationFrame(tLage);
   setTimeout(() => { const w = tEl && tEl.querySelector('[data-tour=weiter]'); if (w) w.focus(); }, 50);
 }

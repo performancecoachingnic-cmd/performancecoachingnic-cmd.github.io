@@ -1,7 +1,7 @@
 // Iron Log – Seite „Fortschritt“ (Entwurf 03.12.2026): Gewicht, Kraft, Training, Ernährung.
 // Nic 03.12.2026: keine Vorschläge/Tipps anzeigen (nur auf Befehl); Felder 'tipp' bleiben dafür vorbereitet.
 // Ein Diagramm = eine Reihe in der Akzentfarbe, Rohwerte grau, Ziel gestrichelt. Antippen zeigt den Wert.
-import { esc, fmt, ic, sheet, closeSheet, eh, zuAnz } from '../core.js';
+import { esc, fmt, ic, sheet, closeSheet, eh, zuAnz, nachOben } from '../core.js';
 import { koerper3d } from '../koerper3d.js';
 import { k3Teilname } from '../data/muskelnamen.js';
 import { musAus, heuteIso } from '../daten_training.js';
@@ -361,8 +361,8 @@ function fsDetailSeite(D) {
 export function fortschrittAktion(el, D, render, go) {
   const h = el.dataset.h;
   if (h === 'fmehr') { go('mehr'); return; }
-  if (h === 'fdetail') { fsDetail = el.dataset.a; if (el.dataset.n) fsUebung = el.dataset.n; fsWerte = false; render(); window.scrollTo(0, 0); }
-  if (h === 'fzurueck') { fsDetail = null; render(); window.scrollTo(0, 0); }
+  if (h === 'fdetail') { fsDetail = el.dataset.a; if (el.dataset.n) fsUebung = el.dataset.n; fsWerte = false; render(); nachOben(); }
+  if (h === 'fzurueck') { fsDetail = null; render(); nachOben(); }
   if (h === 'fbereich') { fsBereich = +el.dataset.k; render(); }
   if (h === 'fuebung') { fsUebung = el.dataset.n; render(); }
   if (h === 'fwerte') { fsWerte = !fsWerte; render(); }

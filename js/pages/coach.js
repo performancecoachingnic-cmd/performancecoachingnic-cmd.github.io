@@ -79,7 +79,7 @@ export function coachNach() {
   document.getElementById('main').style.paddingBottom = ((nav ? nav.offsetHeight : 56) + e.offsetHeight + 16) + 'px';
   t.oninput = () => { t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; };
   t.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); document.querySelector('[data-h=csend]').click(); } };
-  requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
+  requestAnimationFrame(() => { const m = document.getElementById('main'); m.scrollTop = m.scrollHeight; });
 }
 
 export async function coachAktion(el, D, render) {

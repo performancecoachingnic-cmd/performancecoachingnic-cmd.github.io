@@ -1,5 +1,5 @@
 // Iron Log – Mehr: Übersicht als Liste mit Gruppen. Jede Zeile öffnet eine eigene Unterseite (Entwürfe folgen einzeln).
-import { esc, fmt, ic, sheet, closeSheet, toast, eh, zuAnz, EINHEIT } from '../core.js';
+import { esc, fmt, ic, sheet, closeSheet, toast, eh, zuAnz, EINHEIT, nachOben } from '../core.js';
 import { trainingHeute } from './training.js';
 import { eRechnerHtml, eRechnerBinden } from './essen.js';
 import { UEB } from '../data/uebungen.js';
@@ -173,7 +173,7 @@ function mZieleBinden(D, render) {
     document.querySelectorAll('[data-h=mzsave],[data-h=mzreset]').forEach((b) => { b.disabled = !g; }); };
   document.querySelectorAll('[id^=z_]').forEach((i) => (i.oninput = pruef)); pruef();
   // Rechner trägt in die Felder ein (z_kcal …), danach neu zeichnen mit den Feldwerten
-  eRechnerBinden(D, mZ, () => { lese(); const y = window.scrollY; render(); window.scrollTo(0, y); });
+  eRechnerBinden(D, mZ, () => { lese(); const m = document.getElementById('main'), y = m.scrollTop; render(); m.scrollTop = y; });
 }
 
 // ---------- Einstellungen ----------
@@ -299,8 +299,8 @@ export function mehrAktion(el, D, render, go) {
   if (mSeite === 'nachtragen' && /^n/.test(h)) return nachtragenAktion(el, D, render);
   if (mSeite === 'bibliothek' && /^b/.test(h)) return bibliothekAktion(el, D, render);
   if (mSeite === 'ki' && /^c/.test(h)) return coachAktion(el, D, render);
-  if (h === 'mseite' && el.dataset.a === 'fortschritt') { go('fortschritt'); window.scrollTo(0, 0); return; }
-  if (h === 'mseite') { mZ = null; mSeite = el.dataset.a; render(); window.scrollTo(0, 0); }
+  if (h === 'mseite' && el.dataset.a === 'fortschritt') { go('fortschritt'); nachOben(); return; }
+  if (h === 'mseite') { mZ = null; mSeite = el.dataset.a; render(); nachOben(); }
   const L = D.supps = D.supps || [], finde = () => L.find((x) => String(x.id) === el.dataset.id);
   if (h === 'mshak') { const x = finde(); x.heute = !x.heute; render(); }
   if (h === 'msneu') mSuppSheet(D, null);
@@ -346,5 +346,5 @@ export function mehrAktion(el, D, render, go) {
   if (h === 'meabmelden') sheet(`<h2>Abmelden?</h2><div class="muted">Auf diesem Gerät wirst du abgemeldet. Deine Daten bleiben im Konto, mit deiner E-Mail kommst du jederzeit wieder rein.</div>
     <div class="btns" style="margin-top:14px"><button class="btn" data-close>Abbrechen</button><button class="btn primary" data-h="meabmeldenja">Abmelden</button></div>`);
   if (h === 'meabmeldenja') { closeSheet(); abmelden(); location.reload(); }
-  if (h === 'mzurueck') { mSeite = null; render(); window.scrollTo(0, 0); }
+  if (h === 'mzurueck') { mSeite = null; render(); nachOben(); }
 }

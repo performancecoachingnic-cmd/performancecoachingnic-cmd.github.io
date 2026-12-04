@@ -3,7 +3,7 @@
 // Muskeln mit Anteil (direkt 1 · stark 0,5 · leicht 0,25), hoch/runter, anderer Tag, löschen, neu · Pläne wechseln.
 // Speichern: sofort, mit Rückgängig. Löschen, Tauschen und Planwechsel fragen vorher nach.
 // Tauschen ändert nur die Tagesnummern: Verlauf und Sätze hängen am Tag selbst und bleiben heil.
-import { esc, fmt, toast, sheet, closeSheet, eh, zuAnz, vonAnz } from '../core.js';
+import { esc, fmt, toast, sheet, closeSheet, eh, zuAnz, vonAnz, nachOben } from '../core.js';
 import { euSheet, euFinde } from '../eigene.js';
 import { bibTreffer } from './bibliothek.js';
 
@@ -96,7 +96,7 @@ function aendern(D, render, label, fn) {
 }
 
 export function planAktion(el, D, render) {
-  const t = el.dataset.t, d = tagDaten(D), i = +el.dataset.i, e = d && d.ex[i], top = () => window.scrollTo(0, 0);
+  const t = el.dataset.t, d = tagDaten(D), i = +el.dataset.i, e = d && d.ex[i], top = () => nachOben();
   switch (t) {
     case 'pBack': PUI.on = false; render(); top(); break;
     case 'pDay': PUI.day = +el.dataset.no; PUI.open = -1; render(); break;
