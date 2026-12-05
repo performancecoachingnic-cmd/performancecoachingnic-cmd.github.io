@@ -27,7 +27,8 @@ export function termine(D) {
   const trZeit = /^\d\d:\d\d$/.test(D.plan && D.plan.time || '') ? D.plan.time : null;
   for (let i = 0; i < TM_TAGE; i++) {
     const d = tmTag(h, i), L = [], tr = tmTraining(D, d);
-    if (E.wiegen && E.wiegen.an && S.weigh_time) L.push([S.weigh_time, 'wiegen', '⚖️ Wiegen', 'Morgens nüchtern, nach der Toilette', '']);
+    const wt = D.start && D.start.wiegetage;   // Wiege-Tage (Mo = 0), ohne Angabe täglich
+    if (E.wiegen && E.wiegen.an && S.weigh_time && (!Array.isArray(wt) || wt.includes(tmWt(d)))) L.push([S.weigh_time, 'wiegen', '⚖️ Wiegen', 'Morgens nüchtern, nach der Toilette', '']);
     if (E.training && E.training.an && tr && trZeit) {
       const v = +E.training.vorher || 0;
       L.push([tmPlus(trZeit, -v), 'training', `🏋️ Training: ${tr.name}`, v ? `In ${v} Minuten geht's los (Tag ${tr.no})` : `Jetzt geht's los (Tag ${tr.no})`, String(tr.no)]);

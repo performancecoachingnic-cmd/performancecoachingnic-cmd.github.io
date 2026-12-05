@@ -6,6 +6,7 @@ import { UEB } from '../data/uebungen.js';
 import { MEDAILLE } from '../data/medaillen.js';
 import { bibliothek, bibliothekNach, bibliothekAktion } from './bibliothek.js';
 import { coach, coachAktion, coachKopf, coachNach } from './coach.js';
+import { startFragebogen } from './start.js';
 import { dsFaellig } from '../daten_supps.js';
 import { abmelden } from './login.js';
 import { tourZuruecksetzen } from './tour.js';
@@ -193,6 +194,7 @@ function mEinst(D) {
     <div class="card-h"><h2>Konto</h2></div>
     <div class="li" style="gap:10px"><div class="body"><b>${esc(mail || 'Angemeldet')}</b><div class="muted">Anmeldung per E-Mail-Code</div></div><button class="btn small" data-h="meabmelden">Abmelden</button></div>
     <div class="li" style="gap:10px"><div class="body"><b>Tour</b><div class="muted">Die App noch mal erklärt bekommen</div></div><button class="btn small" data-h="metour">Tour ansehen</button></div>
+    <div class="li" style="gap:10px"><div class="body"><b>Start-Fragebogen</b><div class="muted">Ziel, Training, Wiegen, Wasser, Erinnerungen neu einstellen</div></div><button class="btn small" data-h="mestart">Ausfüllen</button></div>
     <div class="li" style="gap:10px"><div class="body"><b>Erklärungen je Bereich</b><div class="muted">Beim nächsten Öffnen erklärt sich jeder Bereich wieder</div></div><button class="btn small" data-h="metourreset">Wieder zeigen</button></div>
   </section>
   <section class="card">
@@ -207,6 +209,8 @@ function mEinst(D) {
     <div class="card-h"><h2>Zeiten</h2></div>
     <div class="list">
       ${zeile('Wiegen', inp('weigh_time', S.weigh_time, 104, 'type="time" lang="de"'), 'Morgens nüchtern · steht im Tagesplan')}
+      <div class="li" style="gap:10px;flex-wrap:wrap"><div class="body"><b>Wiege-Tage</b><div class="muted">Nur an diesen Tagen im Tagesplan und als Erinnerung</div></div>
+        <div class="row" style="gap:4px;flex-wrap:wrap">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((t, k) => { const w = D.start && D.start.wiegetage, an = !Array.isArray(w) || w.includes(k); return `<button class="chip${an ? ' on' : ''}" data-h="mewtag" data-k="${k}" aria-pressed="${an}">${t}</button>`; }).join('')}</div></div>
       ${zeile('Training', inp('train_time', D.plan.time, 104, 'type="time" lang="de"'), 'Uhrzeit im Tagesplan an Trainingstagen')}
     </div>
   </section>
@@ -314,6 +318,12 @@ export function mehrAktion(el, D, render, go) {
   if (mSeite === 'nachtragen' && /^n/.test(h)) return nachtragenAktion(el, D, render);
   if (mSeite === 'bibliothek' && /^b/.test(h)) return bibliothekAktion(el, D, render);
   if (mSeite === 'ki' && /^c/.test(h)) return coachAktion(el, D, render);
+  if (h === 'mestart') return startFragebogen(D, render, (ok) => { if (ok) toast('App ist eingestellt'); });
+  if (h === 'mewtag') {   // Wiege-Tage (Mo = 0), alle 7 = täglich
+    const A = (D.start ||= {}), w = Array.isArray(A.wiegetage) ? [...A.wiegetage] : [0, 1, 2, 3, 4, 5, 6], k = +el.dataset.k, i = w.indexOf(k);
+    if (i >= 0) { if (w.length === 1) return toast('Mindestens ein Wiege-Tag'); w.splice(i, 1); } else w.push(k);
+    A.wiegetage = w.length === 7 ? null : w.sort(); render(); return;
+  }
   if (h === 'mseite' && el.dataset.a === 'fortschritt') { go('fortschritt'); nachOben(); return; }
   if (h === 'mseite') { mZ = null; mSeite = el.dataset.a; render(); nachOben(); }
   const L = D.supps = D.supps || [], finde = () => L.find((x) => String(x.id) === el.dataset.id);

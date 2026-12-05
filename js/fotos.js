@@ -19,7 +19,7 @@ let foThLaden = false, foVgl = null;
 
 export const foListe = (D) => D.fotos || [];
 export const foDieseWoche = (D) => foListe(D).filter((p) => p.week_start === foMontag(foIso(new Date())));
-export const foTagHeute = (D) => ((new Date().getDay() + 6) % 7) + 1 === (D.settings.photo_day || 7);
+export const foTagHeute = (D) => !(D.start && D.start.fotos === false) && ((new Date().getDay() + 6) % 7) + 1 === (D.settings.photo_day || 7);
 
 // Karte unter Fortschritt
 export function fotoKarte(D) {

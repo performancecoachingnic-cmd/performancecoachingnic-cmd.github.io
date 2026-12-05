@@ -544,14 +544,14 @@ async function eGerichteBauen(n) {
 // Abnehmen: Tempo wählbar (0,5 / 0,85 / 1 % pro Woche oder eigenes Defizit), keine Obergrenze (Nic 03.12.2026), Hinweis unter dem Grundumsatz.
 // Makros (Nic 04.12.2026): Protein 2 g/kg, Fett 0,5–0,9 g/kg (Standard 0,7, im Rechner wählbar), Rest Kohlenhydrate.
 const E_FETT = [0.5, 0.6, 0.7, 0.8, 0.9];
-const E_AKT = [[1.2, 'Wenig', 'Bürojob, kaum Bewegung'], [1.375, 'Leicht', '1–3× Training pro Woche'], [1.55, 'Mittel', '3–5× Training oder aktiver Job'], [1.725, 'Viel', '6–7× Training oder körperlicher Job']];
+export const E_AKT = [[1.2, 'Wenig', 'Bürojob, kaum Bewegung'], [1.375, 'Leicht', '1–3× Training pro Woche'], [1.55, 'Mittel', '3–5× Training oder aktiver Job'], [1.725, 'Viel', '6–7× Training oder körperlicher Job']];
 const E_ZIELE = { ab: 'Abnehmen', halten: 'Halten', auf: 'Aufbau' };
 // Tempo je Ziel: Abnehmen in % Körpergewicht pro Woche, Aufbau als kcal-Überschuss. „Eigenes“ = kcal frei eingeben.
-const E_TEMPO = {
+export const E_TEMPO = {
   ab: [['langsam', 'Langsam', 0.5], ['normal', 'Normal', 0.85], ['schnell', 'Schnell', 1], ['eigen', 'Eigenes', null]],
   auf: [['langsam', 'Langsam', 150], ['normal', 'Normal', 250], ['schnell', 'Schnell', 400], ['eigen', 'Eigenes', null]],
 };
-function eRechne_ziel(r) {
+export function eRechne_ziel(r) {
   const gu = 10 * r.kg + 6.25 * r.cm - 5 * r.alter + (r.sex === 'm' ? 5 : -161), tdee = gu * r.akt;
   const t = (E_TEMPO[r.ziel] || []).find((x) => x[0] === (r.tempo || 'normal'));
   let kcal = tdee, wunsch = 0, begrenzt = '';

@@ -8,6 +8,8 @@ import { foPosen, foDieseWoche, foTagHeute } from '../fotos.js';
 import { suppTermine } from './mehr.js';
 
 
+// Wiege-Tage aus dem Start-Fragebogen (Mo = 0); ohne Angabe täglich
+export const wiegTag = (D, iso) => { const w = D.start && D.start.wiegetage; if (!Array.isArray(w)) return true; const d = iso ? new Date(iso + 'T12:00:00') : new Date(); return w.includes((d.getDay() + 6) % 7); };
 const waterMl = (D) => D.water.reduce((a, b) => a + b, 0);
 
 export function heuteKopf(D) {
@@ -23,7 +25,7 @@ export function heuteKopf(D) {
 // Alle Einträge des Tages, nach Uhrzeit. Supplements stehen je Einnahmezeit drin (Nic 03.12.2026), Pflege unter Mehr.
 function eintraege(D) {
   const list = [
-    { t: D.settings.weigh_time, kind: 'weigh', name: 'Wiegen', info: D.weight.today ? `${fmt(zuAnz(D.weight.today), 1)} ${eh()}` : 'Morgengewicht eintragen', done: !!D.weight.today },
+    ...(wiegTag(D) || D.weight.today ? [{ t: D.settings.weigh_time, kind: 'weigh', name: 'Wiegen', info: D.weight.today ? `${fmt(zuAnz(D.weight.today), 1)} ${eh()}` : 'Morgengewicht eintragen', done: !!D.weight.today }] : []),
     ...eMahlzeitenHeute(D).map((m) => ({ t: m.time, kind: 'meal', no: m.no, name: m.name, info: `${esc(eOhneLaden(m.title))} · ${m.kcal} kcal`, done: m.eaten })),
     ...ePrepsHeute(D).map((p) => ({ t: p.time, kind: 'prep', id: p.id, name: esc(p.name), info: `Meal Prep · ${esc(p.title)} · ${p.kcal} kcal`, done: p.eaten })),   // Meal Prep (Nic 04.12.2026)
   ];

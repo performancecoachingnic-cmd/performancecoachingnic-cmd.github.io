@@ -9,6 +9,7 @@ import { training, trainingKopf, trainingAktion, trainingAenderung, trainingNach
 import { mehr, mehrKopf, mehrAktion, mehrNach, mehrAenderung, themaSetzen, mehrSeite, mehrAktuell, medailleKlein } from './pages/mehr.js';
 import { tourStart, tourGesehen, tourLaeuft, tourBereiche } from './pages/tour.js';
 import { PUI } from './pages/plan.js';
+import { startFragebogen, startOffen } from './pages/start.js';
 import { angemeldet, loginView, loginNach, loginAktion } from './pages/login.js';
 import { fortschritt, fortschrittKopf, fortschrittAktion, fortschrittNach } from './pages/fortschritt.js';
 
@@ -63,7 +64,7 @@ function bereichTour() {
 }
 
 document.addEventListener('click', (ev) => {
-  const l = ev.target.closest('[data-l]'); if (l && !angemeldet()) return loginAktion(l, (neu) => { go('heute'); if (neu || !tourGesehen()) tour(); }, render);
+  const l = ev.target.closest('[data-l]'); if (l && !angemeldet()) return loginAktion(l, (neu) => { go('heute'); if (neu && !D.start) startFragebogen(D, render, () => tour()); else if (!tourGesehen()) tour(); }, render);   // neues Konto: erst Fragebogen, dann Tour
   const t = ev.target.closest('[data-tab]'); if (t) return go(t.dataset.tab);
   if (ev.target.closest('[data-rang]')) { go('mehr'); mehrSeite('rang'); render(); return; }
   const a = ev.target.closest(tab === 'training' ? '[data-t]' : '[data-h]'); if (a && SEITEN[tab].aktion) SEITEN[tab].aktion(a, D, render, go);
@@ -83,6 +84,7 @@ const ZURUECK = '[data-t=back],[data-t=pBack],[data-h=mzurueck],[data-h=fzurueck
 let wz = null;
 document.addEventListener('touchstart', (e) => {
   wz = null;
+  if (startOffen()) return;   // im Fragebogen kein Zurück-Wischen
   const t = e.touches[0]; if (e.touches.length !== 1 || t.clientX > 30) return;
   const bg = document.getElementById('sheet'), sh = !bg.hidden && !bg.classList.contains('zu') && bg.querySelector('.sheet');
   const knopf = sh ? null : document.querySelector(ZURUECK) || (tab === 'fortschritt' ? { click: () => go('mehr') } : null), el = sh || document.getElementById('main');
