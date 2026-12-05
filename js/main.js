@@ -2,7 +2,7 @@
 import { ICON } from './icons.js';
 import { nachOben, closeSheet } from './core.js';
 import { BEISPIEL } from './data/beispiel.js';
-import { leer, datenStart, datenMerken, datenLoeschenLokal } from './daten.js';
+import { leer, datenStart, datenMerken, datenLoeschenLokal, tagVorbei } from './daten.js';
 import { heute, heuteKopf, heuteAktion } from './pages/heute.js';
 import { essen, essenKopf, essenAktion } from './pages/essen.js';
 import { training, trainingKopf, trainingAktion, trainingAenderung, trainingNach } from './pages/training.js';
@@ -108,6 +108,12 @@ document.addEventListener('touchend', () => {
   }, 170);
 });
 document.addEventListener('touchcancel', () => { if (wz && wz.an) { wz.el.style.transition = 'transform .18s ease-out'; wz.el.style.transform = ''; } wz = null; });
+
+// Neuer Tag, während die App offen oder im Hintergrund war: frisch laden (Nic 05.12.2026)
+const tagPruefen = () => { if (echt() && tagVorbei(D)) location.reload(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tagPruefen(); });
+window.addEventListener('pageshow', tagPruefen);
+setInterval(tagPruefen, 60000);
 
 try { themaSetzen(localStorage.getItem('ironlog_theme') || 'hell'); } catch (e) { /* kein Speicher */ }
 render();

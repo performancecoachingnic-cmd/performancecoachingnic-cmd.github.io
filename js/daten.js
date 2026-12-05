@@ -100,8 +100,12 @@ export const datenStatus = { offen: 0, fehler: '' };
 export function datenStart(D, aufNeu, aufAbgemeldet) {
   melde = aufNeu;
   const cache = lies(SPEICHER, null);
-  if (cache) { Object.assign(D, cache); planHeute(D); }
-  D0 = lies(STAND, null);
+  // Tageswechsel (Nic 05.12.2026): Zwischenspeicher von gestern zeigt nur noch die festen Daten, nicht „heute“
+  // (Gewicht, Wasser, Essen, Abgehaktes), und gespeichert wird erst wieder nach dem frischen Laden vom Server.
+  // Sonst wurden gestrige Einträge auf heute umgeschrieben und das gestrige Gewicht gelöscht.
+  const alt = cache && cache.tag !== heuteIso();
+  if (cache) { Object.assign(D, cache); if (alt) { tagLeeren(D); D.tag = heuteIso(); } planHeute(D); }
+  D0 = alt ? null : lies(STAND, null);
   // frisch vom Server, dann neu zeichnen
   (async () => {
     try {
@@ -116,7 +120,7 @@ export function datenStart(D, aufNeu, aufAbgemeldet) {
       const [essen, foods, drinks, plaene, meds, zyklen, medlog] = await Promise.all([...essenAbfragen(vor84()), ...suppsAbfragen()].map((q) => anfrage('GET', q)));
       const altZeilen = !(s[0] && s[0].app && s[0].app.essen_umgewandelt) && plaene.some((p) => p.kind !== 'v2') ? await anfrage('GET', essenAltplanAbfrage) : null;
       const saetze = sitz.length ? await anfrage('GET', `sets?select=session_id,exercise,set_no,weight_kg,reps&session_id=gte.${ab}&order=session_id,set_no`) : [];
-      ausServer(D, s[0], bw, [tage, ueb, sitz, saetze, notizen], { food: essen, foods, drinks, plaene, altZeilen }, [meds, zyklen, medlog]); D.sitzWeg = []; D0 = structuredClone(sollStand(D, null));   // Kopie: sonst teilt der Vergleichsstand Objekte mit D und Änderungen fallen nicht auf
+      ausServer(D, s[0], bw, [tage, ueb, sitz, saetze, notizen], { food: essen, foods, drinks, plaene, altZeilen }, [meds, zyklen, medlog]); D.sitzWeg = []; D.tag = heuteIso(); D0 = structuredClone(sollStand(D, null));   // Kopie: sonst teilt der Vergleichsstand Objekte mit D und Änderungen fallen nicht auf
       if (D.essenUmgewandelt && !(s[0] && s[0].app && s[0].app.essen_umgewandelt)) D0 = { ...D0, essen: { ...D0.essen, plaene: Object.fromEntries(Object.entries(D0.essen.plaene).filter(([id]) => !id.startsWith('tmp_'))) }, settings: { ...D0.settings, app: { ...D0.settings.app, essen_umgewandelt: false } } };   // umgewandelte Pläne gleich speichern
       // Erinnerungs-Termine und Zeitzone: Vergleich gegen den Server-Stand, damit neu berechnete Termine (jeden Tag andere) gespeichert werden
       if (s[0]) D0 = { ...D0, settings: { ...D0.settings, tz: s[0].tz ?? null, app: { ...D0.settings.app, push: (s[0].app && s[0].app.push) || null } } };
@@ -125,9 +129,17 @@ export function datenStart(D, aufNeu, aufAbgemeldet) {
   })();
 }
 
+function tagLeeren(D) {
+  D.weight = { today: null, last: D.weight && (D.weight.today || D.weight.last) || null };
+  D.water = []; D.wasserIds = []; D.food = []; D.prepEaten = {};
+  (D.meals || []).forEach((m) => { m.eaten = false; m.skipped = false; delete m.sid; });
+  (D.supps || []).forEach((x) => { x.heute = false; });
+}
+export const tagVorbei = (D) => !!D.tag && D.tag !== heuteIso();   // main.js lädt dann neu
+
 // nach jeder Änderung aufrufen (main.js nach render)
 export function datenMerken(D) {
-  if (!D0) return;
+  if (!D0 || tagVorbei(D)) return;   // Stand von gestern nie auf heute speichern
   const neu = sollStand(D, D0), ops = unterschied(D0, neu);
   schreib(SPEICHER, D);
   if (!ops.length) return;
