@@ -56,6 +56,7 @@ function ausServer(D, s, bw, tr, es, sp) {
     D.eigeneUeb = a.eigeneUeb || [];
     D.posen = Array.isArray(a.posen) ? a.posen : null;
     D.start = a.start || null;   // Start-Fragebogen (Nic 05.12.2026)
+    D.startZeigen = !!a.start_zeigen;   // beim nächsten Öffnen zeigen (in der Datenbank gesetzt), nach dem Ausfüllen weg
   }
   if (tr) trainingAusServer(D, s, ...tr);
   if (es) essenAusServer(D, s, es);
@@ -76,7 +77,7 @@ function sollStand(D, alt) {
   if (D.weight.today) gew[heuteIso()] = D.weight.today;
   return {
     settings: { kcal_target: Math.round(S.kcal), water_goal_ml: Math.round(S.water_goal_ml), weigh_time: `${S.weigh_time}:00`, photo_day: S.photo_day || 7, photo_time: `${S.photo_time || '10:15'}:00`, height_cm: D.profil.cm || null, ...T.felder, tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin'; } catch (e) { return 'Europe/Berlin'; } })(),
-      app: { makros: { p: S.p, c: S.c, f: S.f }, profil: D.profil, erinnerungen: D.erinnerungen, trainingszeit: D.plan.time, eigeneUeb: D.eigeneUeb || [], ...(D.posen ? { posen: D.posen } : {}), ...(D.start ? { start: D.start } : {}), ...T.app, ...E.app, ...SP.app, push: termine(D) } },   // Erinnerungs-Termine (termine.js), der Server schickt sie
+      app: { makros: { p: S.p, c: S.c, f: S.f }, profil: D.profil, erinnerungen: D.erinnerungen, trainingszeit: D.plan.time, eigeneUeb: D.eigeneUeb || [], ...(D.posen ? { posen: D.posen } : {}), ...(D.start ? { start: D.start } : {}), ...(D.startZeigen ? { start_zeigen: true } : {}), ...T.app, ...E.app, ...SP.app, push: termine(D) } },   // Erinnerungs-Termine (termine.js), der Server schickt sie
     gewicht: gew,
     training: T,
     essen: { zeilen: E.zeilen, wasser: E.wasser, plaene: E.plaene },

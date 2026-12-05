@@ -17,7 +17,8 @@ import { fortschritt, fortschrittKopf, fortschrittAktion, fortschrittNach } from
 const D = window.IRONLOG_DEMO ? BEISPIEL : leer();
 const echt = () => !window.IRONLOG_DEMO && angemeldet();
 let gestartet = false;
-const datenLos = () => { if (!echt() || gestartet) return; gestartet = true; datenStart(D, () => { render(); geladen(); }, () => { localStorage.removeItem('ironlog_key'); datenLoeschenLokal(); gestartet = false; Object.assign(D, leer()); render(); }); };
+const datenLos = () => { if (!echt() || gestartet) return; gestartet = true; datenStart(D, () => { render(); geladen(); if (D.startZeigen && !startOffen()) startFragebogen(D, render, () => {}); },   // Fragebogen vom Coach angestoßen (settings.app.start_zeigen)
+ () => { localStorage.removeItem('ironlog_key'); datenLoeschenLokal(); gestartet = false; Object.assign(D, leer()); render(); }); };
 let tab = 'heute';
 const SEITEN = {
   heute: { kopf: heuteKopf, view: heute, aktion: heuteAktion },

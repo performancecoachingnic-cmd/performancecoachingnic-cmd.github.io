@@ -183,6 +183,7 @@ function stAnwenden() {
   const E = D.erinnerungen || (D.erinnerungen = {});
   for (const k of ['wiegen', 'training', 'mahlzeiten', 'wasser', 'supps']) E[k] = { ...(E[k] || {}), an: stS.erin.includes(k) };
   D.start = { datum: heuteIso(), name: stS.name || '', zielkg: stS.zielkg, nutzung: [...stS.nutzung], wiegetage: stS.wtage.length === 7 ? null : [...stS.wtage], fotos: stHat('fotos'), stufe: stS.stufe, ort: stS.ort };
+  D.startZeigen = false;
   stSchliessen(true);
 }
 
