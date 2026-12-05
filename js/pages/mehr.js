@@ -8,7 +8,7 @@ import { bibliothek, bibliothekNach, bibliothekAktion } from './bibliothek.js';
 import { coach, coachAktion, coachKopf, coachNach } from './coach.js';
 import { startFragebogen } from './start.js';
 import { dsFaellig } from '../daten_supps.js';
-import { abmelden } from './login.js';
+import { abmelden, kontoLoeschen } from './login.js';
 import { tourZuruecksetzen } from './tour.js';
 import { nachtragen, nachtragenAktion, nachtragenAenderung } from './nachtragen.js';
 import { miStandJetzt, miPruefen, miEinschalten, miAusschalten, miTest } from '../mitteilungen.js';
@@ -196,6 +196,12 @@ function mEinst(D) {
     <div class="li" style="gap:10px"><div class="body"><b>Tour</b><div class="muted">Die App noch mal erklärt bekommen</div></div><button class="btn small" data-h="metour">Tour ansehen</button></div>
     <div class="li" style="gap:10px"><div class="body"><b>Start-Fragebogen</b><div class="muted">Ziel, Training, Wiegen, Wasser, Erinnerungen neu einstellen</div></div><button class="btn small" data-h="mestart">Ausfüllen</button></div>
     <div class="li" style="gap:10px"><div class="body"><b>Erklärungen je Bereich</b><div class="muted">Beim nächsten Öffnen erklärt sich jeder Bereich wieder</div></div><button class="btn small" data-h="metourreset">Wieder zeigen</button></div>
+    <div class="li" style="gap:10px"><div class="body"><b>Konto löschen</b><div class="muted">Alle deine Daten endgültig löschen</div></div><button class="btn small" data-h="meloeschen" style="color:var(--bad);border-color:var(--bad)">Löschen</button></div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Rechtliches</h2></div>
+    <a class="li" href="datenschutz.html" style="gap:10px;color:inherit;text-decoration:none"><div class="body"><b>Datenschutz</b><div class="muted">Welche Daten wohin gehen</div></div><span class="muted">›</span></a>
+    <a class="li" href="impressum.html" style="gap:10px;color:inherit;text-decoration:none"><div class="body"><b>Impressum</b></div><span class="muted">›</span></a>
   </section>
   <section class="card">
     <div class="card-h"><h2>Profil</h2><span class="meta">für den Rechner</span></div>
@@ -374,5 +380,18 @@ export function mehrAktion(el, D, render, go) {
   if (h === 'meabmelden') sheet(`<h2>Abmelden?</h2><div class="muted">Auf diesem Gerät wirst du abgemeldet. Deine Daten bleiben im Konto, mit deiner E-Mail kommst du jederzeit wieder rein.</div>
     <div class="btns" style="margin-top:14px"><button class="btn" data-close>Abbrechen</button><button class="btn primary" data-h="meabmeldenja">Abmelden</button></div>`);
   if (h === 'meabmeldenja') { closeSheet(); abmelden(); location.reload(); }
+  // Konto löschen: zwei Bestätigungen (Nic 05.12.2026)
+  if (h === 'meloeschen') sheet(`<h2>Konto löschen?</h2><div class="muted">Gelöscht werden <b>alle</b> deine Daten: Gewicht, Essen, Wasser, Training, Pläne, Fortschrittsfotos, Einstellungen und deine Anmeldung. Das lässt sich <b>nicht rückgängig</b> machen. Damit widerrufst du auch deine Einwilligung.</div>
+    <div class="btns" style="margin-top:14px"><button class="btn" data-close>Abbrechen</button><button class="btn" data-h="meloeschen2" style="color:var(--bad);border-color:var(--bad)">Weiter</button></div>`);
+  if (h === 'meloeschen2') { closeSheet(); sheet(`<h2>Wirklich endgültig?</h2><div class="muted">Tippe zur Bestätigung <b>LÖSCHEN</b> ein.</div>
+    <input class="input" id="me_loe" autocomplete="off" autocapitalize="characters" placeholder="LÖSCHEN" style="margin-top:10px;min-height:48px;font-size:17px;text-align:center">
+    <div id="me_loe_f" role="alert" style="color:var(--bad);font-size:var(--fs-small);margin-top:6px"></div>
+    <div class="btns" style="margin-top:12px"><button class="btn" data-close>Abbrechen</button><button class="btn primary" data-h="meloeschenja" style="background:var(--bad);border-color:var(--bad)">Endgültig löschen</button></div>`); }
+  if (h === 'meloeschenja') {
+    const f = document.getElementById('me_loe_f'), w = (document.getElementById('me_loe') || {}).value || '';
+    if (w.trim().toUpperCase().replace('OE', 'Ö') !== 'LÖSCHEN') { f.textContent = 'Bitte genau LÖSCHEN eintippen.'; return; }
+    el.disabled = true; el.textContent = 'Wird gelöscht …';
+    kontoLoeschen().then(() => { closeSheet(); location.reload(); }).catch((e) => { f.textContent = e.message; el.disabled = false; el.textContent = 'Endgültig löschen'; });
+  }
   if (h === 'mzurueck') { mSeite = null; render(); nachOben(); }
 }

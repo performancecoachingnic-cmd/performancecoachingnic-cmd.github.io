@@ -2,7 +2,7 @@
 import { ICON } from './icons.js';
 import { nachOben, closeSheet } from './core.js';
 import { BEISPIEL } from './data/beispiel.js';
-import { leer, datenStart, datenMerken, datenLoeschenLokal, tagVorbei } from './daten.js';
+import { leer, datenStart, datenMerken, datenLoeschenLokal, tagVorbei, datenStatus } from './daten.js';
 import { heute, heuteKopf, heuteAktion } from './pages/heute.js';
 import { essen, essenKopf, essenAktion } from './pages/essen.js';
 import { training, trainingKopf, trainingAktion, trainingAenderung, trainingNach } from './pages/training.js';
@@ -10,14 +10,14 @@ import { mehr, mehrKopf, mehrAktion, mehrNach, mehrAenderung, themaSetzen, mehrS
 import { tourStart, tourGesehen, tourLaeuft, tourBereiche } from './pages/tour.js';
 import { PUI } from './pages/plan.js';
 import { startFragebogen, startOffen } from './pages/start.js';
-import { angemeldet, loginView, loginNach, loginAktion } from './pages/login.js';
+import { angemeldet, loginView, loginNach, loginAktion, einwPruefen, abmelden } from './pages/login.js';
 import { fortschritt, fortschrittKopf, fortschrittAktion, fortschrittNach } from './pages/fortschritt.js';
 
 // Vorschau: Beispieldaten. Echte App: Daten des angemeldeten Kontos (leer bis vom Server geladen)
 const D = window.IRONLOG_DEMO ? BEISPIEL : leer();
 const echt = () => !window.IRONLOG_DEMO && angemeldet();
 let gestartet = false;
-const datenLos = () => { if (!echt() || gestartet) return; gestartet = true; datenStart(D, () => { render(); geladen(); if (D.startZeigen && !startOffen()) startFragebogen(D, render, () => {}); },   // Fragebogen vom Coach angestoßen (settings.app.start_zeigen)
+const datenLos = () => { if (!echt() || gestartet) return; gestartet = true; datenStart(D, () => { render(); geladen(); if (!datenStatus.fehler) einwPruefen(D, render, () => { if (D.startZeigen && !startOffen()) startFragebogen(D, render, () => {}); }, () => { abmelden(); location.reload(); }); },   // Fragebogen vom Coach angestoßen (settings.app.start_zeigen)
  () => { localStorage.removeItem('ironlog_key'); datenLoeschenLokal(); gestartet = false; Object.assign(D, leer()); render(); }); };
 let tab = 'heute';
 const SEITEN = {

@@ -41,6 +41,8 @@ function eEinkauf(pl) {
 export const eZiel = (D) => (ePlan(D) || {}).ziel || { kcal: D.settings.kcal, p: D.settings.p, c: D.settings.c, f: D.settings.f };
 export const tagesSumme = (D) => [...ePlanMeals(D).filter((m) => m.eaten && !m.skipped), ...ePrepsHeute(D).filter((p) => p.eaten).map((p) => ({ kcal: +p.kcal || 0, p: +p.p || 0, c: +p.c || 0, f: +p.f || 0 })), ...D.food]
   .reduce((a, m) => ({ kcal: a.kcal + m.kcal, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }), { kcal: 0, p: 0, c: 0, f: 0 });
+// Hinweis Google (Nic 05.12.2026, Datenschutz): kostenlose Gemini-Stufe, Inhalte können bei Google verwendet werden
+const E_GOOGLE = (was) => `<div class="small" style="margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);line-height:1.4">${ic(was === 'Foto' ? 'camera' : 'text', 14)} ${was} geht zur Schätzung an Google. ${was === 'Foto' ? 'Nur das Essen fotografieren, <b>keine Personen</b>.' : 'Keine persönlichen Angaben reinschreiben.'} <a href="datenschutz.html" style="color:var(--accent)">Mehr</a></div>`;
 const E_SRC = { foto: 'Foto · KI', beschreibung: 'Beschreibung · KI', selbst: 'Selbst eingetragen', alt: 'alte App' };
 
 export function essenKopf(D) {
@@ -327,7 +329,7 @@ export function essenAktion(el, D, render) {
     if (mode === 'beschreibung') {
       sheet(`<h2>Beschreiben</h2><div class="muted small">Was und wie viel? Die KI schätzt die Makros.</div>
         <div class="field" style="margin-top:12px"><label for="fd">Beschreibung</label><textarea id="fd" class="input" rows="3" placeholder="z. B. Döner mit Fleisch, Salat, Knoblauchsoße, ohne Zwiebeln"></textarea></div>
-        <div id="fRes"></div><div class="btns" style="margin-top:14px" id="fBtns"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="fGo">Schätzen</button></div>`);
+        ${E_GOOGLE('Text')}<div id="fRes"></div><div class="btns" style="margin-top:14px" id="fBtns"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="fGo">Schätzen</button></div>`);
       document.getElementById('fGo').onclick = async () => {
         const txt = document.getElementById('fd').value.trim(); if (!txt) { toast('Bitte beschreiben, was du gegessen hast'); return; }
         const res = document.getElementById('fRes'), btns = document.getElementById('fBtns'); btns.hidden = true; res.innerHTML = eLaedt('KI schätzt …');
@@ -336,7 +338,7 @@ export function essenAktion(el, D, render) {
       };
     }
     if (mode === 'foto') {
-      sheet(`<h2>Foto</h2><div class="muted small">Foto vom Teller machen oder auswählen. Die KI erkennt das Essen und schätzt die Menge.</div>
+      sheet(`<h2>Foto</h2><div class="muted small">Foto vom Teller machen oder auswählen. Die KI erkennt das Essen und schätzt die Menge.</div>${E_GOOGLE('Foto')}
         <label class="btn primary block" style="margin-top:14px">${ic('camera', 20)} Foto aufnehmen<input id="fp" type="file" accept="image/*" capture="environment" hidden></label>
         <div class="field" style="margin-top:10px"><label for="fd">Hinweis (optional)</label><input id="fd" class="input" placeholder="z. B. große Portion, mit Öl gebraten"></div>
         <div id="fRes"></div>`);
