@@ -15,7 +15,9 @@ const kg = (w) => (+w === 0 ? 'FS' : kgZahl(w));
 const kgUnit = (w) => (+w === 0 ? 'FS' : kg(w) + ' ' + eh());
 const dShort = (iso) => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }) : '';
 const dayOf = (D, no) => D.plan.days.find((d) => d.no === no);
-export const heuteTagNr = (D) => D.plan.override ?? D.plan.today;
+// Läuft noch eine Einheit von gestern (über Mitternacht), ist ihr Tag weiter „heute dran“, bis sie beendet ist
+export const offenVonGestern = (D) => !!(D.session && !D.session.finished && D.session.datum && D.session.datum < heuteIso() && Object.values(D.session.sets || {}).some((l) => l.length));
+export const heuteTagNr = (D) => (offenVonGestern(D) ? D.session.day : D.plan.override ?? D.plan.today);
 
 // Für die Heute-Seite: was heute im Training dran ist
 export function trainingHeute(D) {
@@ -187,7 +189,7 @@ function trZaehlen(D, s, r) {
 export function trainingAktion(el, D, render) {
   if (PUI.on) return planAktion(el, D, render);
   const t = el.dataset.t, d = UI.day != null ? dayOf(D, UI.day) : null, e = d && d.ex.find((x) => x.name === el.dataset.ex), top = () => nachOben();
-  const sess = () => { if (!D.session || D.session.day !== d.no || (D.session.datum && D.session.datum !== heuteIso())) D.session = { day: d.no, datum: heuteIso(), started: Date.now(), finished: 0, sets: {}, extra: {} }; return D.session; };
+  const sess = () => { if (!D.session || D.session.day !== d.no || (D.session.datum && D.session.datum !== heuteIso() && !offenVonGestern(D))) D.session = { day: d.no, datum: heuteIso(), started: Date.now(), finished: 0, sets: {}, extra: {} }; return D.session; };
   const next = () => { if (rows(D, e).length >= total(D, e)) { UI.open.delete(e.name); const f = d.ex.find((x) => rows(D, x).length < x.sets); if (f) UI.open.add(f.name); } };
   switch (t) {
     case 'open': UI.day = +el.dataset.no; UI.open = null; render(); top(); break;

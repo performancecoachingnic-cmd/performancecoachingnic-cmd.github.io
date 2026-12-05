@@ -72,9 +72,11 @@ export function trainingAusServer(D, s, tage, ueb, sitz, saetze, notizen) {
   for (const x of saetze) { if (!jeSitz.has(x.session_id)) jeSitz.set(x.session_id, []); jeSitz.get(x.session_id).push(x); }
   const fertigSitz = sitz.filter((x) => jeSitz.has(x.id)).sort((p, q) => (p.day < q.day ? -1 : p.day > q.day ? 1 : p.id - q.id));
   // letzte Sätze je Übung (ohne heute) und letzter Termin je Tag
+  // Nic 06.12.2026: über Mitternacht weitertrainieren – offene Einheit von gestern bleibt die laufende, bis sie beendet ist
+  const offen = sitz.filter((x) => x.day === dtPlus(h, -1) && !x.finished_at && jeSitz.has(x.id)).sort((p, q) => q.id - p.id)[0];
   const letzte = {}, tagLetzt = {};
   for (const x of fertigSitz) {
-    if (x.day >= h) continue;
+    if (x.day >= h || (offen && x.id === offen.id)) continue;
     if (x.day_id) tagLetzt[x.day_id] = x.day;
     const g = {};
     for (const r of jeSitz.get(x.id).slice().sort((p, q) => p.set_no - q.set_no)) if (+r.reps > 0) (g[r.exercise] ||= []).push([+r.weight_kg || 0, +r.reps]);
@@ -100,18 +102,18 @@ export function trainingAusServer(D, s, tage, ueb, sitz, saetze, notizen) {
   planHeute(D);
   // laufende Einheit von heute (auch aus der alten App)
   const tagNo = Object.fromEntries(D.plan.days.map((d) => [d.id, d.no]));
-  const heute = sitz.filter((x) => x.day === h).sort((p, q) => q.id - p.id)[0];
+  const heute = sitz.filter((x) => x.day === h).sort((p, q) => q.id - p.id)[0] || offen;
   D.session = null;
   if (heute && tagNo[heute.day_id]) {
     const st = {}; for (const r of (jeSitz.get(heute.id) || []).slice().sort((p, q) => p.set_no - q.set_no)) (st[r.exercise] ||= [])[r.set_no - 1] = +r.reps > 0 ? { w: +r.weight_kg || 0, r: +r.reps } : { skip: true };
     for (const k of Object.keys(st)) st[k] = Array.from(st[k], (x) => x || { skip: true });
-    D.session = { id: heute.id, day: tagNo[heute.day_id], datum: h, started: Date.parse(heute.started_at) || Date.now(), finished: heute.finished_at ? Date.parse(heute.finished_at) : 0, sets: st, extra: {}, gezaehlt: !!heute.finished_at };
+    D.session = { id: heute.id, day: tagNo[heute.day_id], datum: heute.day, started: Date.parse(heute.started_at) || Date.now(), finished: heute.finished_at ? Date.parse(heute.finished_at) : 0, sets: st, extra: {}, gezaehlt: !!heute.finished_at };
   }
   // nachgetragene Einheiten der letzten 84 Tage (eine je Tag), damit Nachtragen sie zeigt und löschen kann
   D.nachtrag = {};
   const alleTage = Object.fromEntries([...D.plan.days, ...D.plan.others.flatMap((p) => p.days)].map((d) => [d.id, d]));
   for (const x of fertigSitz) {
-    if (x.day >= h || dtTageZw(x.day, h) > 84) continue;
+    if (x.day >= h || dtTageZw(x.day, h) > 84 || (D.session && x.id === D.session.id)) continue;
     const d = alleTage[x.day_id], S = jeSitz.get(x.id).filter((r) => +r.reps > 0).sort((p, q) => p.set_no - q.set_no);
     if (!S.length) continue;
     D.nachtrag[x.day] = { essen: [], wasser: null, training: { id: x.id, day: d ? d.no : null, name: d ? `Tag ${d.no}: ${d.name}` : 'Training', saetze: S.length,
