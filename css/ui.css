@@ -118,7 +118,7 @@ button,input,select{font:inherit;color:inherit}
 .alert b{display:block;font-size:var(--fs);margin-bottom:2px}
 .badge{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:10px;background:var(--track);color:var(--muted);font:600 11px/1 var(--font);text-transform:uppercase;letter-spacing:.04em}
 .badge.accent{background:var(--accent-soft);color:var(--accent)}
-.toast{z-index:9;white-space:nowrap;position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--head);color:#fff;border-radius:var(--radius);padding:10px 14px;font-size:14px;display:flex;gap:14px;align-items:center}
+.toast{z-index:45;white-space:nowrap;position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--head);color:#fff;border-radius:var(--radius);padding:10px 14px;font-size:14px;display:flex;gap:14px;align-items:center}
 .toast button{border:0;background:none;color:#8fb8ff;font-weight:600}
 
 .check,.chip,.seg button{cursor:pointer;user-select:none}

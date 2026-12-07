@@ -240,13 +240,14 @@ function ePrepForm(D, render, p, vorlage) {
       } catch (e) { $('pp_kres').innerHTML = `<div class="muted small" style="margin-top:8px;color:var(--warn,#b4561e)">${esc(e.message)}</div>`; }
     };
   };
+  $('pp_t').oninput = () => ($('pp_t').style.borderColor = '');
   $('pp_ok').onclick = () => {
     const v = (k) => Math.round(parseFloat(($('f_' + k).value || '0').replace(',', '.')) || 0);
     x.title = $('pp_t').value.trim(); x.time = $('pp_z').value || x.time;
     x.tage = Math.max(1, Math.min(60, parseInt($('pp_d').value) || 0));
     Object.assign(x, { kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f') });
     x.ersetzt = $('pp_e') && $('pp_e').value !== '' ? +$('pp_e').value : null;
-    if (!x.title) { toast('Bitte das Gericht eintragen'); return; }
+    if (!x.title) { const t = $('pp_t'); t.style.borderColor = 'var(--warn,#d9534f)'; t.focus(); t.scrollIntoView({ block: 'center', behavior: 'smooth' }); toast('Bitte oben das Gericht eintragen'); return; }
     if (!x.kcal) { toast('Bitte kcal pro Portion eintragen'); return; }
     if (!/^\d\d:\d\d$/.test(x.time)) { toast('Bitte eine Uhrzeit wählen'); return; }
     const L = (D.preps ||= []), i = L.findIndex((y) => y.id === x.id), vorher = i >= 0 ? L[i] : null;
