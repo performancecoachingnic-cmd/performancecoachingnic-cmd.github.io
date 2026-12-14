@@ -56,7 +56,9 @@ export const BEISPIEL = {
   meals: [],
   // Mehr: persönliche Einträge und Einstellungen
   // woche = die 6 Tage vor heute, ältester zuerst (1 = genommen)
-  supps: [{ id: 1, name: 'Kreatin', menge: '5 g', zeit: 'morgens', heute: true, woche: [1, 1, 1, 1, 0, 1] }, { id: 2, name: 'Vitamin D3', menge: '2.000 IE', zeit: 'morgens', heute: true, woche: [1, 1, 1, 1, 1, 1] }, { id: 3, name: 'Omega-3', menge: '2 Kapseln', zeit: 'abends', heute: false, woche: [1, 0, 1, 1, 0, 1] }, { id: 4, name: 'Magnesium', menge: '400 mg', zeit: 'abends', heute: false, woche: [1, 1, 0, 1, 1, 1] }],
+  supps: [{ id: 1, name: 'Kreatin', menge: '5 g', zeit: 'morgens', heute: true, woche: [1, 1, 1, 1, 0, 1] }, { id: 2, name: 'Vitamin D3', menge: '2.000 IE', zeit: 'morgens', heute: true, woche: [1, 1, 1, 1, 1, 1] }, { id: 3, name: 'Omega-3', menge: '2 Kapseln', zeit: 'abends', heute: false, woche: [1, 0, 1, 1, 0, 1] }, { id: 4, name: 'Magnesium', menge: '400 mg', zeit: 'abends', heute: false, woche: [1, 1, 0, 1, 1, 1] },
+    { id: 5, name: 'Vitamin B12', menge: '1 ml (1 mg)', art: 'injektion', inj: true, uhr: '19:30', zeit: 'abends', tage: [1, 4], heute: false, woche: [] },
+    { id: 6, name: 'Vitamin D Depot', menge: '1 ml (20.000 IE)', art: 'injektion', inj: true, uhr: '08:00', zeit: 'morgens', tage: [1, 2, 3, 4, 5, 6, 7], alle: 14, anker: '2026-12-07', heute: false, woche: [] }],
   // Erinnerungen (Mitteilung aufs Handy). Zeiten kommen aus Wiegezeit, Training, Essensplan und Supplements.
   erinnerungen: { wiegen: { an: true }, training: { an: true, vorher: 30 }, mahlzeiten: { an: false }, wasser: { an: true, alle: 2, von: '08:00', bis: '20:00' }, supps: { an: true } },
   einheitenGesamt: 65,   // heutige Mahlzeiten des aktiven Plans (mit Abhak-Stand)

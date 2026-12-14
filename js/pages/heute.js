@@ -5,7 +5,7 @@ import { esc, fmt, ic, toast, sheet, closeSheet, bar, eh, zuAnz, vonAnz } from '
 import { trainingHeute, trainingOeffnen } from './training.js';
 import { tagesSumme, eZiel, essenAktion, eOhneLaden, eMahlzeitenHeute, ePrepsHeute } from './essen.js';
 import { foPosen, foDieseWoche, foTagHeute } from '../fotos.js';
-import { suppTermine } from './mehr.js';
+import { suppTermine, injHeute } from './mehr.js';
 
 
 // Wiege-Tage aus dem Start-Fragebogen (Mo = 0); ohne Angabe täglich
@@ -32,6 +32,7 @@ function eintraege(D) {
   const tr = trainingHeute(D);
   if (tr) list.push({ t: tr.time, kind: 'training', name: `Training · Tag ${tr.day_no}`, info: `${esc(tr.name)} · ${tr.exercises} Übungen`, done: tr.done });
   for (const g of suppTermine(D)) list.push({ t: g.t, kind: 'supp', z: g.zeit, name: `Supplements ${g.zeit}`, info: `${g.X.filter((x) => x.heute).length} von ${g.X.length} genommen`, done: g.X.every((x) => x.heute) });
+  for (const x of injHeute(D)) list.push({ t: (x.uhr || '20:00').slice(0, 5), kind: 'inj', id: x.id, name: `Injektion · ${esc(x.name)}`, info: esc(x.menge || ''), done: !!x.heute });   // Nic 14.12.2026
   if (foTagHeute(D)) { const P = foPosen(D), w = foDieseWoche(D), n = P.filter((k) => w.some((x) => x.pose === k)).length; list.push({ t: D.settings.photo_time || '10:15', kind: 'fotos', name: 'Progress-Fotos', info: P.length ? `${n} von ${P.length} Posen` : 'Posen selbst festlegen', done: P.length > 0 && n >= P.length }); }
   return list.sort((a, b) => a.t.localeCompare(b.t));
 }
@@ -54,6 +55,9 @@ function alsNaechstes(D, x) {
     <div class="between"><div><b>${x.name[0].toUpperCase() + x.name.slice(1)}</b><div class="muted small">${x.info}</div></div>${hSuppKnopf(x.z)}</div>
     ${hSuppAuf.has(x.z) ? hSuppListe(D, x.z) : ''}
     <button class="btn primary block" data-h="supp" data-z="${esc(x.z)}" style="margin-top:12px">Alle genommen</button></section>`;
+  if (x.kind === 'inj') return `<section class="card key">${kopf}
+    <b>${x.name}</b><div class="muted small">${x.info}</div>
+    <button class="btn primary block" data-h="inj" data-id="${x.id}" style="margin-top:12px">Erledigt</button></section>`;
   const mp = x.kind === 'prep' && ePrepsHeute(D).find((p) => p.id === x.id);
   const nm = mp ? { ...mp, title: `Meal Prep · ${mp.title}` } : D.meals.find((m) => m.no === x.no);
   return `<section class="card key">${kopf}
@@ -118,7 +122,7 @@ export function heute(D) {
 
 // Supplements je Tageszeit nur als Zeile, Details zum Aufklappen (Nic 04.12.2026)
 const hSuppAuf = new Set();
-const hSuppX = (D, z) => (D.supps || []).filter((x) => x.zeit === z && x.faellig !== false);
+const hSuppX = (D, z) => (D.supps || []).filter((x) => !x.inj && x.zeit === z && x.faellig !== false);
 const hSuppKnopf = (z) => `<button class="btn ghost small h-supp-auf${hSuppAuf.has(z) ? ' offen' : ''}" data-h="suppauf" data-z="${esc(z)}" aria-expanded="${hSuppAuf.has(z)}">Details ${ic('chev', 14)}</button>`;
 const hSuppListe = (D, z) => `<div class="h-supp-liste">${hSuppX(D, z).map((x) => `<div class="h-supp-x">
   <div class="body"><b>${esc(x.name)}</b>${x.menge ? ` <span class="muted">${esc(x.menge)}</span>` : ''}</div>
@@ -163,6 +167,7 @@ export function heuteAktion(el, D, render, go) {
     toast(an ? `Supplements ${el.dataset.z} genommen` : `Supplements ${el.dataset.z} wieder offen`, () => X.forEach((x, i) => { x.heute = vorher[i]; }), render);
   }
   if (h === 'suppauf') { const z = el.dataset.z; if (hSuppAuf.has(z)) hSuppAuf.delete(z); else hSuppAuf.add(z); render(); }
+  if (h === 'inj') { const x = (D.supps || []).find((y) => String(y.id) === el.dataset.id); if (x) { x.heute = !x.heute; render(); if (x.heute) toast(`${x.name} erledigt`, () => { x.heute = false; }, render); } }
   if (h === 'supp1') { const x = (D.supps || []).find((y) => String(y.id) === el.dataset.id); if (x) { x.heute = !x.heute; render(); } }
   if (h === 'add' || h === 'prep') essenAktion(el, D, render);
 }

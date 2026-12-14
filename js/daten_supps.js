@@ -15,6 +15,10 @@ export function suppsAbfragen() {
     'cycles?select=id,active,start_day,end_day', `med_log?planned_day=gte.${dsIso(7)}&select=id,med_id,planned_day,skipped&order=id`];
 }
 
+// Menge einer Injektion: „1 ml (250 mg)“, „6 IE“ ↔ { ml, mg, ie }
+const dsZahl = (t, re) => { const m = String(t || '').match(re); return m ? m[1] : ''; };
+export const injTeile = (menge) => ({ ml: dsZahl(menge, /([\d.,]+)\s*ml/i), mg: dsZahl(menge, /([\d.,]+)\s*mg/i), ie: dsZahl(menge, /([\d.,]+)\s*(?:ie|iu|i\.e\.)/i) });
+export const injMenge = (ml, mg, ie) => { const r = [mg && `${mg} mg`, ie && `${ie} IE`].filter(Boolean).join(', '); return ml ? `${ml} ml${r ? ` (${r})` : ''}` : r; };
 const dsTage = (a, b) => Math.round((new Date(b + 'T00:00') - new Date(a + 'T00:00')) / 864e5);
 // Rhythmus (Nic 04.12.2026): entweder Wochentage oder alle X Tage ab Starttag (Spalten der alten App: interval_days, anchor_day)
 export function dsFaellig(x, iso) {
@@ -32,7 +36,7 @@ export function suppsAusServer(D, s, meds, zyklen, log) {
     const c = m.cycle_id ? Z[m.cycle_id] : null;
     if (c && !c.active) continue;   // Zyklus nicht aktiv: nicht anzeigen
     const x = { id: m.id, sid: m.id, name: m.name || '', menge: m.dose || '', art: m.kind || 'tablette', uhr: m.time_of_day ? String(m.time_of_day).slice(0, 5) : '',
-      tage: dsListe(m.weekdays), alle: +m.interval_days || null, anker: m.anchor_day || null, ab: [m.start_day, c && c.start_day].filter(Boolean).sort().pop() || null, bis: [m.end_day, c && c.end_day].filter(Boolean).sort()[0] || null };
+      inj: m.kind === 'injektion', zyk: m.cycle_id || null, tage: dsListe(m.weekdays), alle: +m.interval_days || null, anker: m.anchor_day || null, ab: [m.start_day, c && c.start_day].filter(Boolean).sort().pop() || null, bis: [m.end_day, c && c.end_day].filter(Boolean).sort()[0] || null };
     x.zeit = wahl[m.id] || dsZeitAusUhr(x.uhr);
     const L = (log || []).filter((l) => l.med_id === m.id && !l.skipped), heute = L.find((l) => l.planned_day === h);
     x.heute = !!heute; if (heute) x.logId = heute.id;
@@ -50,6 +54,8 @@ export function suppsSoll(D, alt) {
     const id = (x.sid ||= tmpId());   // Server-Nummer bleibt auch nach Löschen + Rückgängig (dann wieder aktiv)
     M[id] = { name: x.name, dose: x.menge || null, weekdays: x.tage || [1, 2, 3, 4, 5, 6, 7], interval_days: x.alle > 1 ? x.alle : null, anchor_day: x.alle > 1 ? x.anker || null : null };
     if (!(id in A.meds) && String(id).startsWith('tmp_')) Object.assign(M[id], { kind: x.art || 'tablette', time_of_day: `${DS_UHR[x.zeit] || '07:30'}:00`, active: true });
+    // Injektionen (Nic 14.12.2026): eigene Uhrzeit und Zeitraum je Eintrag
+    if (x.art === 'injektion') Object.assign(M[id], { kind: 'injektion', time_of_day: x.uhr ? `${String(x.uhr).slice(0, 5)}:00` : null, start_day: x.ab || null, end_day: x.bis || null, cycle_id: x.zyk || null });
     zeit[id] = x.zeit;
     if (x.heute && x.faellig !== false) L[sid(x, 'logId', A.log)] = { med_id: id, planned_day: h };
     else delete x.logId;

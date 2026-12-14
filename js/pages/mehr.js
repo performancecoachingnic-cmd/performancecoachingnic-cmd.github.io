@@ -1,5 +1,5 @@
 // Iron Log – Mehr: Übersicht als Liste mit Gruppen. Jede Zeile öffnet eine eigene Unterseite (Entwürfe folgen einzeln).
-import { esc, fmt, ic, sheet, closeSheet, toast, eh, zuAnz, EINHEIT, nachOben } from '../core.js';
+import { esc, fmt, ic, sheet, closeSheet, toast, eh, zuAnz, EINHEIT, nachOben, bar } from '../core.js';
 import { trainingHeute } from './training.js';
 import { eRechnerHtml, eRechnerBinden } from './essen.js';
 import { UEB } from '../data/uebungen.js';
@@ -7,7 +7,7 @@ import { MEDAILLE } from '../data/medaillen.js';
 import { bibliothek, bibliothekNach, bibliothekAktion } from './bibliothek.js';
 import { coach, coachAktion, coachKopf, coachNach } from './coach.js';
 import { startFragebogen } from './start.js';
-import { dsFaellig } from '../daten_supps.js';
+import { dsFaellig, injTeile, injMenge } from '../daten_supps.js';
 import { abmelden, kontoLoeschen } from './login.js';
 import { tourZuruecksetzen } from './tour.js';
 import { nachtragen, nachtragenAktion, nachtragenAenderung } from './nachtragen.js';
@@ -54,13 +54,14 @@ export const medailleKlein = (D) => { const rg = mRang(D.einheitenGesamt || 0); 
 const mRang = (n) => { let r = M_RAENGE[0], nx = null; for (const [ab, name] of M_RAENGE) { if (n >= ab) r = [ab, name]; else if (!nx) nx = [ab, name]; } return { name: r[1], naechster: nx }; };
 
 const M_GRUPPEN = (D) => {
-  const s = D.settings, supps = D.supps || [], an = Object.values(D.erinnerungen || {}).filter((e) => e.an).length, rg = mRang(D.einheitenGesamt || 0);
+  const s = D.settings, supps = mSuppL(D), inj = mInjL(D), injN = inj.map((x) => [x, mNaechster(x)]).filter((v) => v[1] != null).sort((a, b) => a[1] - b[1])[0], an = Object.values(D.erinnerungen || {}).filter((e) => e.an).length, rg = mRang(D.einheitenGesamt || 0);
   const ziel = { ab: 'Abnehmen', auf: 'Aufbauen', halten: 'Halten' }[D.profil.ziel] || '';
   const G = D.verlauf.gewicht.slice(-7), kg = G.reduce((a, x) => a + x.kg, 0) / G.length;
   return [
     ['Fortschritt', [['fortschritt', 'fortschritt', 'Fortschritt', G.length ? `${fmt(zuAnz(kg), 1)} ${eh()} im Schnitt` : 'Gewicht, Essen, Kraft, Fotos']]],
     ['Ziele', [['ziele', 'ziel', 'Ziele und Rechner', `${fmt(s.kcal)} kcal · P ${s.p} g · ${ziel}`]]],
-    ['Einträge', [['supps', 'pille', 'Supplements', supps.length ? `${supps.filter((x) => x.heute && x.faellig !== false).length} von ${supps.filter((x) => x.faellig !== false).length} heute genommen` : 'Noch keine eingetragen']]],
+    ['Einträge', [['supps', 'pille', 'Supplements', supps.length ? `${supps.filter((x) => x.heute && x.faellig !== false).length} von ${supps.filter((x) => x.faellig !== false).length} heute genommen` : 'Noch keine eingetragen'],
+      ['inj', 'spritze', 'Injektionen', injN ? `Nächste: ${injN[0].name} · ${mTagTxt(injN[1])}${injN[0].uhr ? ` ${injN[0].uhr.slice(0, 5)}` : ''}` : inj.length ? 'Nichts geplant' : 'Kalender für Injektionen']]],
     ['Extras', [
       ['bibliothek', 'buch', 'Übungsbibliothek', `${UEB.length} Übungen`],
       ['nachtragen', 'uhr', 'Nachtragen', 'Vergangene Tage ergänzen'],
@@ -85,38 +86,99 @@ const M_ZEITEN = ['morgens', 'mittags', 'abends', 'vor dem Training', 'nach dem 
 // Uhrzeit je Einnahmezeit für den Tagesplan (Heute). Vor/nach dem Training nur an Trainingstagen.
 const mPlus = (hm, min) => { const [h, m] = hm.split(':').map(Number), t = Math.max(0, Math.min(1439, h * 60 + m + min)); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 export function suppTermine(D) {
-  const tr = trainingHeute(D), L = D.supps || [];
+  const tr = trainingHeute(D), L = (D.supps || []).filter((x) => !x.inj);
   const uhr = { morgens: mPlus(D.settings.weigh_time, 15), mittags: '12:30', abends: '20:00', 'vor dem Training': tr && mPlus(tr.time, -30), 'nach dem Training': tr && mPlus(tr.time, 90) };
   return M_ZEITEN.map((z) => ({ zeit: z, t: uhr[z], X: L.filter((x) => x.zeit === z && x.faellig !== false) })).filter((g) => g.t && g.X.length);
 }
 const M_WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+// Supplements übersichtlich (Nic 14.12.2026): oben Fortschritt, je Einnahmezeit eine Karte mit „Alle abhaken“, Verlauf eingeklappt
+const mSuppL = (D) => (D.supps || []).filter((x) => !x.inj);
+const mGross = (z) => z[0].toUpperCase() + z.slice(1);
 function mSupps(D) {
-  const L = D.supps || [], wt = (vor) => { const d = new Date(); d.setDate(d.getDate() - vor); return M_WT[d.getDay()]; };
-  if (!L.length) return `<section class="card"><div class="empty"><b>Noch keine Supplements</b>Trag ein, was du regelmäßig nimmst, und hak es jeden Tag ab.<br><button class="btn primary" data-h="msneu">${ic('plus', 16)} Supplement</button></div></section>`;
-  const F = L.filter((x) => x.faellig !== false), nicht = L.filter((x) => x.faellig === false), offen = F.filter((x) => !x.heute).length;
+  const L = mSuppL(D), wt = (vor) => { const d = new Date(); d.setDate(d.getDate() - vor); return M_WT[d.getDay()]; };
+  if (!L.length) return `<section class="card"><div class="empty"><b>Noch keine Supplements</b>Trag ein, was du regelmäßig nimmst, und hak es jeden Tag ab. Injektionen haben einen eigenen Bereich unter Mehr.<br><button class="btn primary" data-h="msneu">${ic('plus', 16)} Supplement</button></div></section>`;
+  const F = L.filter((x) => x.faellig !== false), nicht = L.filter((x) => x.faellig === false), n = F.filter((x) => x.heute).length;
+  const uhr = Object.fromEntries(suppTermine(D).map((g) => [g.zeit, g.t]));
   const gruppen = M_ZEITEN.map((z) => [z, F.filter((x) => x.zeit === z)]).filter((g) => g[1].length);
-  const wtTxt = mRhythmusTxt;
-  return `<section class="card">
-    <div class="card-h"><h2>Heute</h2><span class="meta">${offen ? `${offen} offen` : 'alles genommen'}</span></div>
-    ${gruppen.map(([z, X]) => `<div class="small muted" style="margin:10px 0 2px">${z[0].toUpperCase() + z.slice(1)}</div>
-    <div class="list">${X.map((x) => `<div class="li${x.heute ? ' done' : ''}">
-      <span class="check${x.heute ? ' on' : ''}" role="checkbox" aria-checked="${x.heute}" tabindex="0" aria-label="${esc(x.name)} genommen" data-h="mshak" data-id="${x.id}">${ic('check')}</span>
-      <div class="body"><b>${esc(x.name)}</b> <span class="muted">${esc(x.menge)}${mRhythmusTxt(x) ? ` · ${mRhythmusTxt(x)}` : ''}</span></div>
-      <button class="btn ghost small" data-h="msedit" data-id="${x.id}" aria-label="${esc(x.name)} bearbeiten">${ic('pen', 16)}</button></div>`).join('')}</div>`).join('')}
-    ${nicht.length ? `<details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Heute nicht dran (${nicht.length})</summary><div class="list">${nicht.map((x) => `<div class="li"><div class="body"><b>${esc(x.name)}</b> <span class="muted">${esc(x.menge)}${wtTxt(x) ? ` · ${wtTxt(x)}` : ''}</span></div>
-      <button class="btn ghost small" data-h="msedit" data-id="${x.id}" aria-label="${esc(x.name)} bearbeiten">${ic('pen', 16)}</button></div>`).join('')}</div></details>` : ''}
+  const zeile = (x, hak) => `<div class="li${x.heute && hak ? ' done' : ''}">
+      ${hak ? `<span class="check${x.heute ? ' on' : ''}" role="checkbox" aria-checked="${x.heute}" tabindex="0" aria-label="${esc(x.name)} genommen" data-h="mshak" data-id="${x.id}">${ic('check')}</span>` : ''}
+      <div class="body"><b>${esc(x.name)}</b><div class="muted">${[esc(x.menge), mRhythmusTxt(x)].filter(Boolean).join(' · ') || 'täglich'}</div></div>
+      <button class="btn ghost small" data-h="msedit" data-id="${x.id}" aria-label="${esc(x.name)} bearbeiten">${ic('pen', 16)}</button></div>`;
+  return `<section class="card key">
+    <div class="card-h"><h2>Heute</h2><span class="meta">${F.length ? (n === F.length ? 'alles genommen' : `${F.length - n} offen`) : 'nichts fällig'}</span></div>
+    <div class="between"><b style="font-size:22px">${n} <span class="muted" style="font-size:15px;font-weight:500">von ${F.length} genommen</span></b></div>
+    <div style="margin-top:8px">${bar(n, F.length || 1, true)}</div>
   </section>
-  <section class="card">
-    <div class="card-h"><h2>Letzte 7 Tage</h2></div>
-    <div style="display:grid;grid-template-columns:1fr repeat(7,22px) 44px;gap:6px;align-items:center">
+  ${gruppen.map(([z, X]) => { const alle = X.every((x) => x.heute); return `<section class="card">
+    <div class="card-h"><h2>${mGross(z)}</h2><span class="meta tab">${uhr[z] || ''}</span></div>
+    <div class="list">${X.map((x) => zeile(x, true)).join('')}</div>
+    <button class="btn ${alle ? '' : 'primary'} block" data-h="msalle" data-z="${esc(z)}" style="margin-top:10px">${alle ? 'Wieder offen' : `Alle ${X.length} abhaken`}</button>
+  </section>`; }).join('')}
+  ${nicht.length ? `<section class="card"><details><summary class="card-h" style="cursor:pointer;list-style:none"><h2>Heute nicht dran</h2><span class="meta">${nicht.length} ${ic('chev', 14)}</span></summary><div class="list">${nicht.map((x) => zeile(x, false)).join('')}</div></details></section>` : ''}
+  <section class="card"><details><summary class="card-h" style="cursor:pointer;list-style:none"><h2>Verlauf 7 Tage</h2><span class="meta">${ic('chev', 14)}</span></summary>
+    <div style="display:grid;grid-template-columns:1fr repeat(7,22px) 44px;gap:6px;align-items:center;margin-top:6px">
       <span></span>${[6, 5, 4, 3, 2, 1, 0].map((v) => `<span class="small ${v ? 'muted' : ''}" style="text-align:center;font-size:11px;${v ? '' : 'font-weight:700;color:var(--accent)'}">${wt(v)}</span>`).join('')}<span></span>
-      ${L.map((x) => { const t = [...(x.woche || []).slice(-6), x.faellig === false ? null : x.heute ? 1 : 0]; while (t.length < 7) t.unshift(0); const n = t.filter(Boolean).length, soll = t.filter((g) => g !== null).length; return `
+      ${L.map((x) => { const t = [...(x.woche || []).slice(-6), x.faellig === false ? null : x.heute ? 1 : 0]; while (t.length < 7) t.unshift(0); const k = t.filter(Boolean).length, soll = t.filter((g) => g !== null).length; return `
       <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)}</span>
       ${t.map((g, i) => (g === null ? '<span class="muted" style="text-align:center">–</span>' : `<span style="width:16px;height:16px;margin:auto;border-radius:50%;${g ? 'background:var(--accent)' : 'border:1.5px solid var(--line)'}${i === 6 && !g ? ';border-style:dashed' : ''}"></span>`)).join('')}
-      <b class="tab small" style="text-align:right">${n}/${soll}</b>`; }).join('')}
-    </div>
+      <b class="tab small" style="text-align:right">${k}/${soll}</b>`; }).join('')}
+    </div></details>
   </section>
   <button class="btn block" data-h="msneu">${ic('plus', 16)} Supplement hinzufügen</button>`;
+}
+
+// ---------- Injektionen (Nic 14.12.2026: eigener Bereich, getrennt von Supplements) ----------
+const mInjL = (D) => (D.supps || []).filter((x) => x.inj).sort((a, b) => (a.uhr || '').localeCompare(b.uhr || '') || a.name.localeCompare(b.name));
+const mIso = (plus) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const mTagTxt = (plus) => (plus === 0 ? 'Heute' : plus === 1 ? 'Morgen' : new Date(mIso(plus) + 'T00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }));
+const mDatum = (iso) => (iso ? new Date(iso + 'T00:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: '2-digit' }) : '');
+const mZahl = (t) => parseFloat(String(t || '').replace(',', '.')) || 0;
+// nächster Termin je Injektion (heute nur, wenn noch offen)
+const mNaechster = (x) => { for (let i = 0; i < 120; i++) { if (dsFaellig(x, mIso(i)) && !(i === 0 && x.heute)) return i; } return null; };
+export const injHeute = (D) => mInjL(D).filter((x) => x.faellig !== false && dsFaellig(x, mIso(0)));
+function mInj(D) {
+  const L = mInjL(D);
+  if (!L.length) return `<section class="card"><div class="empty"><b>Noch keine Injektionen</b>Trag ein, was du spritzt: Menge in ml und mg, Rhythmus, Uhrzeit und Zeitraum. Fällige Injektionen stehen dann auf Heute.<br><button class="btn primary" data-h="mineu">${ic('plus', 16)} Injektion</button></div></section>`;
+  const H = injHeute(D), nx = L.map((x) => [x, mNaechster(x)]).filter((v) => v[1] != null).sort((a, b) => a[1] - b[1] || (a[0].uhr || '').localeCompare(b[0].uhr || ''));
+  const [n0, i0] = nx[0] || [];
+  const kal = Array.from({ length: 7 }, (_, i) => [i, L.filter((x) => dsFaellig(x, mIso(i)))]);
+  const wochenMg = (x) => { const mg = mZahl(injTeile(x.menge).mg); if (!mg) return ''; let k = 0; for (let i = 0; i < 7; i++) if (dsFaellig(x, mIso(i))) k++; return k ? `${fmt(mg * k)} mg/Woche` : ''; };
+  return `${n0 ? `<section class="card key">
+    <div class="card-h"><h2>Nächste Injektion</h2><span class="meta tab">${mTagTxt(i0)}${n0.uhr ? ` · ${n0.uhr.slice(0, 5)}` : ''}</span></div>
+    <b style="font-size:22px">${esc(n0.name)}</b><div class="muted">${esc(n0.menge || '')}</div>
+    ${i0 === 0 ? `<button class="btn primary block" data-h="mihak" data-id="${n0.id}" style="margin-top:12px">Erledigt</button>` : ''}
+  </section>` : ''}
+  ${H.length ? `<section class="card"><div class="card-h"><h2>Heute</h2><span class="meta">${H.filter((x) => x.heute).length} von ${H.length}</span></div>
+    <div class="list">${H.map((x) => `<div class="li${x.heute ? ' done' : ''}">
+      <span class="check${x.heute ? ' on' : ''}" role="checkbox" aria-checked="${!!x.heute}" tabindex="0" aria-label="${esc(x.name)} erledigt" data-h="mihak" data-id="${x.id}">${ic('check')}</span>
+      <div class="body"><b>${esc(x.name)}</b><div class="muted">${[x.uhr && x.uhr.slice(0, 5), esc(x.menge || '')].filter(Boolean).join(' · ')}</div></div></div>`).join('')}</div></section>` : ''}
+  <section class="card"><div class="card-h"><h2>Nächste 7 Tage</h2></div>
+    <div class="list">${kal.map(([i, X]) => `<div class="li" style="align-items:flex-start">
+      <div style="width:78px;flex:none;font-weight:${i ? 500 : 700};${i ? '' : 'color:var(--accent)'}">${mTagTxt(i)}</div>
+      <div class="body">${X.length ? X.map((x) => `<div class="small"><b>${esc(x.name)}</b> <span class="muted">${esc(x.menge || '')}${x.uhr ? ` · ${x.uhr.slice(0, 5)}` : ''}</span>${i === 0 && x.heute ? ` <span style="color:var(--good,#2f9e5b)">✓</span>` : ''}</div>`).join('') : '<span class="muted small">frei</span>'}</div></div>`).join('')}</div>
+  </section>
+  <section class="card"><div class="card-h"><h2>Alle Injektionen</h2><span class="meta">${L.length}</span></div>
+    <div class="list">${L.map((x) => `<div class="li"><div class="body"><b>${esc(x.name)}</b>
+      <div class="muted">${[esc(x.menge || ''), mRhythmusTxt(x) || 'täglich', x.uhr && x.uhr.slice(0, 5)].filter(Boolean).join(' · ')}</div>
+      <div class="muted small">${[x.ab || x.bis ? `${x.ab ? `ab ${mDatum(x.ab)}` : ''}${x.bis ? ` bis ${mDatum(x.bis)}` : ''}`.trim() : '', wochenMg(x)].filter(Boolean).join(' · ')}</div></div>
+      <button class="btn ghost small" data-h="miedit" data-id="${x.id}" aria-label="${esc(x.name)} bearbeiten">${ic('pen', 16)}</button></div>`).join('')}</div>
+  </section>
+  <button class="btn block" data-h="mineu">${ic('plus', 16)} Injektion hinzufügen</button>`;
+}
+function mInjSheet(D, x, loeschen) {
+  const neu = !x; x = x || { name: '', menge: '', uhr: '20:00', ab: null, bis: null };
+  if (loeschen) return sheet(`<h2>${esc(x.name)} löschen?</h2><div class="muted small">Der Eintrag verschwindet aus dem Kalender. Was du bisher abgehakt hast, bleibt gespeichert.</div>
+    <div class="btns" style="margin-top:14px"><button class="btn" data-h="miedit" data-id="${x.id}">Abbrechen</button><button class="btn primary" data-h="msdelja" data-id="${x.id}" style="background:var(--bad);border-color:var(--bad)">Löschen</button></div>`);
+  MS = { art: x.alle > 1 ? 'alle' : 'wt', tage: [...(x.tage || [1, 2, 3, 4, 5, 6, 7])], alle: x.alle > 1 ? x.alle : 3, anker: x.anker || mHeute() };
+  const t = injTeile(x.menge), f = (id, l, v, ph) => `<div class="field"><label for="${id}">${l}</label><input id="${id}" class="input" inputmode="decimal" value="${esc(v)}" placeholder="${ph}"></div>`;
+  sheet(`<h2>${neu ? 'Injektion hinzufügen' : 'Injektion ändern'}</h2>
+    <div class="field" style="margin-top:12px"><label for="mi_n">Name</label><input id="mi_n" class="input" value="${esc(x.name)}" placeholder="z. B. Testosteron Enantat"></div>
+    <div class="field" style="margin-top:10px"><label>Menge pro Injektion</label><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${f('mi_ml', 'ml', t.ml, '1')}${f('mi_mg', 'mg', t.mg, '250')}${f('mi_ie', 'IE', t.ie, '')}</div></div>
+    <div class="field" style="margin-top:10px"><label for="mi_u">Uhrzeit</label><input id="mi_u" class="input" type="time" lang="de" value="${(x.uhr || '20:00').slice(0, 5)}" style="max-width:140px"></div>
+    <div class="field" style="margin-top:12px"><label>Wie oft</label><div id="msRh">${mRhythmus()}</div></div>
+    <div class="field" style="margin-top:12px"><label>Zeitraum (optional)</label><div class="row" style="gap:8px;align-items:center"><input id="mi_ab" class="input" type="date" value="${x.ab || ''}" aria-label="Start" style="flex:1;min-width:0"><span class="muted">bis</span><input id="mi_bis" class="input" type="date" value="${x.bis || ''}" aria-label="Ende" style="flex:1;min-width:0"></div>
+      <div class="small muted" style="margin-top:6px">Leer lassen, wenn es ohne Ende läuft. Nach dem Ende ist die Injektion nicht mehr fällig.</div></div>
+    <div class="btns" style="margin-top:16px">${neu ? '<button class="btn" data-close>Abbrechen</button>' : `<button class="btn" data-h="midel" data-id="${x.id}" style="color:var(--bad)">Löschen</button>`}<button class="btn primary" data-h="misave" data-id="${x.id || ''}">Speichern</button></div>`);
 }
 // Rhythmus als Text: „Mo, Mi, Fr“, „alle 3 Tage“ oder leer (täglich)
 const mRhythmusTxt = (x) => (x.alle > 1 ? `alle ${x.alle} Tage` : x.tage && x.tage.length < 7 ? x.tage.map((w) => M_WT[w % 7]).join(', ') : '');
@@ -302,6 +364,7 @@ export function mehrNach(D, render) { if (mSeite === 'ziele' && mZ) mZieleBinden
 export function mehr(D) {
   if (mSeite === 'ziele') { if (!mZ) mZ = { ziel: { ...D.settings }, r: { kg: D.weight.today || D.weight.last || 80, ...D.profil } }; return mZiele(D); }
   if (mSeite === 'supps') return mSupps(D);
+  if (mSeite === 'inj') return mInj(D);
   if (mSeite === 'einstellungen') return mEinst(D);
   if (mSeite === 'erinnerungen') return mErinnerungen(D);
   if (mSeite === 'nachtragen') return nachtragen(D);
@@ -357,6 +420,29 @@ export function mehrAktion(el, D, render, go) {
     document.getElementById('msRh').innerHTML = mRhythmus();
   }
   if (h === 'msdel') mSuppSheet(D, finde(), true);
+  if (h === 'msalle') { const X = mSuppL(D).filter((x) => x.zeit === el.dataset.z && x.faellig !== false), vorher = X.map((x) => x.heute), an = !X.every((x) => x.heute);
+    X.forEach((x) => { x.heute = an; }); render(); toast(an ? `${mGross(el.dataset.z)}: alle genommen` : 'Wieder offen', () => X.forEach((x, i) => { x.heute = vorher[i]; }), render); }
+  if (h === 'mihak') { const x = finde(); if (x) { x.heute = !x.heute; render(); if (x.heute) toast(`${x.name} erledigt`, () => { x.heute = false; }, render); } }
+  if (h === 'mineu') mInjSheet(D, null);
+  if (h === 'miedit') mInjSheet(D, finde());
+  if (h === 'midel') mInjSheet(D, finde(), true);
+  if (h === 'misave') {
+    const g = (id) => document.getElementById(id).value.trim(), n = g('mi_n');
+    if (!n) { document.getElementById('mi_n').focus(); toast('Bitte einen Namen eintragen'); return; }
+    const menge = injMenge(g('mi_ml'), g('mi_mg'), g('mi_ie')), uhr = g('mi_u'), ab = g('mi_ab') || null, bis = g('mi_bis') || null;
+    if (!menge) { document.getElementById('mi_ml').focus(); toast('Bitte die Menge eintragen (ml, mg oder IE)'); return; }
+    if (!/^\d\d:\d\d$/.test(uhr)) { toast('Bitte eine Uhrzeit wählen'); return; }
+    if (ab && bis && bis < ab) { toast('Das Ende liegt vor dem Start'); return; }
+    mRhLesen();
+    if (MS.art === 'wt' && !MS.tage.length) { toast('Mindestens einen Wochentag wählen'); return; }
+    const rh = MS.art === 'alle' ? { tage: [1, 2, 3, 4, 5, 6, 7], alle: Math.max(2, Math.min(60, MS.alle || 2)), anker: MS.anker || mHeute() } : { tage: [...MS.tage].sort(), alle: null, anker: null };
+    const x = finde(), ziel = x || { id: Date.now(), heute: false, woche: [], art: 'injektion', inj: true, zeit: 'abends' };
+    if (x && (ab !== x.ab || bis !== x.bis)) ziel.zyk = null;   // eigener Zeitraum statt Zyklus der alten App
+    Object.assign(ziel, { name: n, menge, uhr, ab, bis }, rh);
+    ziel.faellig = dsFaellig(ziel, mHeute());
+    if (!x) L.push(ziel);
+    closeSheet(); render(); toast(x ? 'Gespeichert' : `${n} eingetragen`);
+  }
   if (h === 'msdelja') { const i = L.findIndex((x) => String(x.id) === el.dataset.id), alt = L[i]; L.splice(i, 1); closeSheet(); render(); toast(`${alt.name} gelöscht`, () => L.splice(i, 0, alt), render); }
   if (h === 'mzsave') {
     const alt = { ...D.settings }; Object.assign(D.settings, { kcal: mZ.ziel.kcal, p: mZ.ziel.p, c: mZ.ziel.c, f: mZ.ziel.f, water_goal_ml: mZ.ziel.water_goal_ml }); render();

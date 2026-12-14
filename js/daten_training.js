@@ -74,19 +74,22 @@ export function trainingAusServer(D, s, tage, ueb, sitz, saetze, notizen) {
   // letzte Sätze je Übung (ohne heute) und letzter Termin je Tag
   // Nic 06.12.2026: über Mitternacht weitertrainieren – offene Einheit von gestern bleibt die laufende, bis sie beendet ist
   const offen = sitz.filter((x) => x.day === dtPlus(h, -1) && !x.finished_at && jeSitz.has(x.id)).sort((p, q) => q.id - p.id)[0];
-  const letzte = {}, tagLetzt = {};
+  // Nic 14.12.2026: „letztes Mal“ je Trainingstag (Tag 1 und Tag 3 mit derselben Übung zählen getrennt);
+  // nie auf diesem Tag gemacht → letztes Mal von irgendeinem Tag
+  const letzte = {}, letzteTag = {}, tagLetzt = {};
   for (const x of fertigSitz) {
     if (x.day >= h || (offen && x.id === offen.id)) continue;
     if (x.day_id) tagLetzt[x.day_id] = x.day;
     const g = {};
     for (const r of jeSitz.get(x.id).slice().sort((p, q) => p.set_no - q.set_no)) if (+r.reps > 0) (g[r.exercise] ||= []).push([+r.weight_kg || 0, +r.reps]);
     Object.assign(letzte, g);
+    if (x.day_id) for (const [n, l] of Object.entries(g)) letzteTag[`${x.day_id}|${n}`] = l;
   }
   const tagObj = (t) => {
     const ex = ueb.filter((e) => e.day_id === t.id).sort((p, q) => (p.position || 0) - (q.position || 0)).map((e) => {
       const m = meta[e.name] || {};
       return { id: e.id, name: e.name, mus: m.mus && Object.keys(m.mus).length ? m.mus : musAus(e.name, e.muscle), sets: e.sets || 3, lo: e.rep_min || 8, hi: e.rep_max || 12, inc: e.inc_kg ?? 2.5,
-        rest: m.rest ?? null, fs: !!e.fs_max, hint: e.rep_note || '', muscle: e.muscle || null, role: e.block_role || null, last: letzte[e.name] || null };
+        rest: m.rest ?? null, fs: !!e.fs_max, hint: e.rep_note || '', muscle: e.muscle || null, role: e.block_role || null, last: letzteTag[`${t.id}|${e.name}`] || letzte[e.name] || null };
     });
     return { id: t.id, no: t.day_no, name: t.name || `Tag ${t.day_no}`, rest_day: !!t.is_rest, quad: !!t.quad_day, set: t.plan_set, last: tagLetzt[t.id] || null, ex };
   };

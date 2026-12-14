@@ -45,10 +45,11 @@ export function termine(D) {
     if (E.supps && E.supps.an) {
       const uhr = { morgens: tmPlus(S.weigh_time, 15), mittags: '12:30', abends: '20:00', 'vor dem Training': tr && trZeit && tmPlus(trZeit, -30), 'nach dem Training': tr && trZeit && tmPlus(trZeit, 90) };
       for (const z of tmZeiten) {
-        const X = (D.supps || []).filter((x) => x.zeit === z && dsFaellig(x, d));
+        const X = (D.supps || []).filter((x) => !x.inj && x.zeit === z && dsFaellig(x, d));
         if (!uhr[z] || !X.length) continue;
         L.push([uhr[z], 'supps', `💊 Supplements ${z}`, X.map((x) => x.name).join(', ').slice(0, 120), X.map((x) => x.sid || x.id).filter((v) => /^\d+$/.test(String(v))).join(',')]);
       }
+      for (const x of (D.supps || []).filter((y) => y.inj && /^\d\d:\d\d/.test(y.uhr || '') && dsFaellig(y, d))) L.push([x.uhr.slice(0, 5), 'supps', `💉 ${x.name}`, x.menge || 'Injektion', String(x.sid || x.id)]);
     }
     // gleiche Uhrzeit und Art nur einmal; Wasser entfällt, wenn zur selben Zeit schon eine Mahlzeit kommt
     const mz = new Set(L.filter((x) => x[1] === 'mahlzeit').map((x) => x[0])), seen = new Set();
