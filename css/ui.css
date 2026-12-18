@@ -97,7 +97,9 @@ button,input,select{font:inherit;color:inherit}
 /* ---------- Eingaben ---------- */
 .field{display:grid;gap:4px}
 .field label{font-size:var(--fs-small);color:var(--muted)}
-.input{min-height:40px;width:100%;padding:0 10px;border-radius:var(--radius);border:1px solid var(--line);background:var(--card);font-variant-numeric:tabular-nums}
+.input{min-height:40px;width:100%;padding:0 10px;border-radius:var(--radius);border:1px solid var(--line);background:var(--card);font-variant-numeric:tabular-nums;color:var(--text);-webkit-text-fill-color:var(--text);caret-color:var(--accent)}
+.input::placeholder{color:var(--muted);-webkit-text-fill-color:var(--muted);opacity:1}
+.input:disabled{opacity:.6}
 .input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
 
 /* Satzzeile im Training */
